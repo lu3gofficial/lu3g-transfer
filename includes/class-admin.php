@@ -59,9 +59,9 @@ final class LU3G_TR_Admin {
 			<?php endif; ?>
 
 			<?php if ( 'blocked' === $auth ) : ?>
-				<div class="notice notice-warning inline"><p>I trasferimenti richiedono il codice di conferma del team LU3G, che arriva con il LU3G Bridge. Per ora puoi compilare il modulo, ma non avviare il trasferimento.</p></div>
+				<div class="notice notice-warning inline"><p>Indirizzo del LU3G Bridge non configurato: i trasferimenti sono bloccati.</p></div>
 			<?php elseif ( 'dev' === $auth ) : ?>
-				<div class="notice notice-info inline"><p>Modalità di prova attiva (<code>LU3G_TRANSFER_ALLOW_WITHOUT_BRIDGE</code>): l'hosting libero parte senza codice. Da non usare sui siti dei clienti.</p></div>
+				<div class="notice notice-info inline"><p>Modalità di prova attiva (<code>LU3G_TRANSFER_ALLOW_WITHOUT_BRIDGE</code>): l'hosting libero parte senza codice e i Plesk sono disattivati. Da non usare sui siti dei clienti.</p></div>
 			<?php endif; ?>
 
 			<div id="lu3g-tr-progress" class="lu3g-tr-card" hidden>
@@ -81,16 +81,19 @@ final class LU3G_TR_Admin {
 			<form id="lu3g-tr-form" class="lu3g-tr-card" autocomplete="off">
 				<h2>1. Dove trasferire</h2>
 				<div class="lu3g-tr-dest">
-					<label class="lu3g-tr-option is-disabled">
-						<input type="radio" name="destination" value="plesk1" disabled>
-						<strong>Plesk 1</strong><span>Server LU3G predefinito. Dominio, database e FTP creati in automatico.</span><em>In arrivo con il LU3G Bridge</em>
+					<?php $plesk_ok = 'bridge' === $auth; ?>
+					<label class="lu3g-tr-option<?php echo $plesk_ok ? '' : ' is-disabled'; ?>">
+						<input type="radio" name="destination" value="plesk1" <?php checked( $plesk_ok ); ?> <?php disabled( ! $plesk_ok ); ?>>
+						<strong>Plesk 1</strong><span>Server LU3G 5.9.54.220. Abbonamento, database e FTP creati in automatico.</span>
+						<?php if ( ! $plesk_ok ) : ?><em>Richiede il LU3G Bridge</em><?php endif; ?>
 					</label>
-					<label class="lu3g-tr-option is-disabled">
-						<input type="radio" name="destination" value="plesk2" disabled>
-						<strong>Plesk 2</strong><span>Secondo server LU3G predefinito. Tutto in automatico.</span><em>In arrivo con il LU3G Bridge</em>
+					<label class="lu3g-tr-option<?php echo $plesk_ok ? '' : ' is-disabled'; ?>">
+						<input type="radio" name="destination" value="plesk2" <?php disabled( ! $plesk_ok ); ?>>
+						<strong>Plesk 2</strong><span>Server LU3G 144.76.108.9. Tutto in automatico.</span>
+						<?php if ( ! $plesk_ok ) : ?><em>Richiede il LU3G Bridge</em><?php endif; ?>
 					</label>
 					<label class="lu3g-tr-option">
-						<input type="radio" name="destination" value="free" checked>
+						<input type="radio" name="destination" value="free" <?php checked( ! $plesk_ok ); ?>>
 						<strong>Hosting libero</strong><span>Qualsiasi hosting: servono accessi FTP o SFTP e un database vuoto.</span>
 					</label>
 				</div>
@@ -105,7 +108,8 @@ final class LU3G_TR_Admin {
 					<tr>
 						<th><label for="lu3g-reach-url">Indirizzo temporaneo</label></th>
 						<td><input type="url" id="lu3g-reach-url" name="reach_url" class="regular-text" placeholder="facoltativo">
-						<p class="description">Solo se il dominio non punta ancora al nuovo spazio: l'indirizzo con cui lo spazio risponde già (es. l'anteprima dell'hosting).</p></td>
+						<p class="description" data-for="free">Solo se il dominio non punta ancora al nuovo spazio: l'indirizzo con cui lo spazio risponde già (es. l'anteprima dell'hosting).</p>
+						<p class="description" data-for="plesk">Sui Plesk non serve: il nuovo spazio viene raggiunto tramite l'IP del server anche se il dominio non punta ancora lì.</p></td>
 					</tr>
 				</table>
 
@@ -167,7 +171,7 @@ final class LU3G_TR_Admin {
 				<table class="form-table" role="presentation">
 					<tr>
 						<th><label for="lu3g-code">Codice di conferma</label></th>
-						<td><input type="text" id="lu3g-code" name="code" class="small-text lu3g-tr-code" inputmode="numeric" pattern="[0-9 ]*" maxlength="7" placeholder="000000">
+						<td><input type="text" id="lu3g-code" name="code" data-hide-dev="1" class="small-text lu3g-tr-code" inputmode="numeric" pattern="[0-9 ]*" maxlength="7" placeholder="000000">
 						<p class="description">Il codice a 6 cifre dell'app di autenticazione del team LU3G.</p></td>
 					</tr>
 				</table>
@@ -238,25 +242,30 @@ final class LU3G_TR_Admin {
 			wp_send_json_error( array( 'message' => 'Il nuovo indirizzo è uguale a quello attuale: indica l\'indirizzo temporaneo con cui raggiungere il nuovo spazio.' ) );
 		}
 
-		$ok = LU3G_TR_Auth::verify( self::field( 'code' ), $destination, $site_url );
-		if ( is_wp_error( $ok ) ) {
-			wp_send_json_error( array( 'message' => $ok->get_error_message() ) );
+		if ( 'free' === $destination ) {
+			$transport = self::transport_input();
+			$db        = array(
+				'host' => sanitize_text_field( self::field( 'db_host' ) ),
+				'name' => sanitize_text_field( self::field( 'db_name' ) ),
+				'user' => self::field( 'db_user' ),
+				'pass' => self::field( 'db_pass' ),
+			);
+			if ( '' === $transport['host'] || '' === $transport['user'] || '' === $db['name'] || '' === $db['user'] ) {
+				wp_send_json_error( array( 'message' => 'Compila accessi FTP/SFTP e dati del database.' ) );
+			}
 		}
 
+		// Codice di conferma. Per i Plesk il Bridge crea anche abbonamento, database e FTP e restituisce gli accessi.
+		$auth = LU3G_TR_Auth::verify( self::field( 'code' ), $destination, $site_url );
+		if ( is_wp_error( $auth ) ) {
+			wp_send_json_error( array( 'message' => $auth->get_error_message() ) );
+		}
+		$reach_host = '';
 		if ( 'free' !== $destination ) {
-			// Fase 2: il Bridge restituisce transport e db per Plesk 1/2.
-			wp_send_json_error( array( 'message' => 'I Plesk arrivano con il LU3G Bridge.' ) );
-		}
-
-		$transport = self::transport_input();
-		$db        = array(
-			'host' => sanitize_text_field( self::field( 'db_host' ) ),
-			'name' => sanitize_text_field( self::field( 'db_name' ) ),
-			'user' => self::field( 'db_user' ),
-			'pass' => self::field( 'db_pass' ),
-		);
-		if ( '' === $transport['host'] || '' === $transport['user'] || '' === $db['name'] || '' === $db['user'] ) {
-			wp_send_json_error( array( 'message' => 'Compila accessi FTP/SFTP e dati del database.' ) );
+			$transport  = $auth['transport'];
+			$db         = $auth['db'];
+			$reach_url  = $reach_url ? $reach_url : (string) ( $auth['reach_url'] ?? '' );
+			$reach_host = $reach_url === (string) ( $auth['reach_url'] ?? '' ) ? (string) ( $auth['reach_host'] ?? '' ) : '';
 		}
 
 		$t = LU3G_TR_Transport::make( $transport );
@@ -266,11 +275,15 @@ final class LU3G_TR_Admin {
 
 		$job = LU3G_TR_Job::create(
 			array(
-				'destination' => $destination,
-				'site_url'    => $site_url,
-				'reach_url'   => $reach_url,
-				'transport'   => $transport,
-				'db'          => $db,
+				'destination'  => $destination,
+				'site_url'     => $site_url,
+				'reach_url'    => $reach_url,
+				'reach_host'   => $reach_host,
+				'member'       => (string) ( $auth['member'] ?? '' ),
+				'transport'    => $transport,
+				'db'           => $db,
+				'provision_id' => (string) ( $auth['provision_id'] ?? '' ),
+				'token'        => (string) ( $auth['token'] ?? '' ),
 			)
 		);
 		if ( is_wp_error( $job ) ) {

@@ -1,0 +1,24 @@
+/* LU3G Transfer – pagina Strumenti → LU3G Transfer */
+.lu3g-tr { max-width: 900px; }
+.lu3g-tr-lead { font-size: 14px; }
+.lu3g-tr-card { background: #fff; border: 1px solid #dcdcde; border-radius: 8px; padding: 8px 24px 16px; margin: 16px 0; }
+.lu3g-tr-card h2 { margin-top: 24px; }
+.lu3g-tr-dest { display: grid; grid-template-columns: repeat( auto-fit, minmax( 220px, 1fr ) ); gap: 12px; }
+.lu3g-tr-option { display: flex; flex-direction: column; gap: 4px; border: 1px solid #dcdcde; border-radius: 8px; padding: 12px 14px; cursor: pointer; }
+.lu3g-tr-option:has( input:checked ) { border-color: #2271b1; box-shadow: 0 0 0 1px #2271b1; }
+.lu3g-tr-option input { margin: 0 0 4px; }
+.lu3g-tr-option span { color: #50575e; }
+.lu3g-tr-option em { color: #996800; font-style: normal; font-size: 12px; }
+.lu3g-tr-option.is-disabled { opacity: .6; cursor: not-allowed; }
+.lu3g-tr-inline { margin-left: 12px; }
+.lu3g-tr-code { width: 7em; font-size: 18px; letter-spacing: .15em; text-align: center; }
+.lu3g-tr-muted { color: #646970; }
+.lu3g-tr-ok { color: #00a32a; }
+.lu3g-tr-error { color: #d63638; font-weight: 600; }
+.lu3g-tr-bar { height: 10px; background: #f0f0f1; border-radius: 5px; overflow: hidden; }
+.lu3g-tr-bar span { display: block; height: 100%; width: 0; background: #2271b1; transition: width .4s; }
+.is-done .lu3g-tr-bar span { background: #00a32a; }
+.is-error .lu3g-tr-bar span { background: #d63638; }
+.lu3g-tr-log { max-height: 260px; overflow: auto; margin: 12px 0; padding: 8px 12px 8px 32px; background: #f6f7f7; border-radius: 6px; font-size: 12.5px; }
+.lu3g-tr-log time { color: #646970; font-variant-numeric: tabular-nums; }
+.lu3g-tr-actions .button { margin-right: 6px; }

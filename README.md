@@ -9,14 +9,18 @@ Multisite non supportato.
 ## Destinazioni
 | Destinazione | Cosa chiede | Stato |
 | --- | --- | --- |
-| Plesk 1, Plesk 2 | Indirizzo del nuovo sito e codice di conferma. Dominio, database e FTP li prepara il LU3G Bridge | Fase 2 |
-| Hosting libero | Indirizzo, accessi FTP/FTPS/SFTP, cartella del sito, database vuoto e codice di conferma | Fase 1 (questa versione) |
+| Plesk 1 (5.9.54.220), Plesk 2 (144.76.108.9) | Indirizzo del nuovo sito e codice di conferma. Abbonamento nuovo, database e FTP li prepara il [LU3G Bridge](https://github.com/lu3gofficial/lu3g-bridge) | Dalla 0.2.0 |
+| Hosting libero | Indirizzo, accessi FTP/FTPS/SFTP, cartella del sito, database vuoto e codice di conferma | Dalla 0.1.0 |
 
 ## Sicurezza
 - Serve essere amministratore (super amministratore su multisite) **e** avere il codice a 6 cifre del team LU3G,
   verificato dal LU3G Bridge. Le chiavi dei Plesk stanno solo sul Bridge, mai nel plugin.
-- Finché il Bridge non esiste il trasferimento è bloccato. Solo per prove di sviluppo, in `wp-config.php`:
-  `define( 'LU3G_TRANSFER_ALLOW_WITHOUT_BRIDGE', true );` (sblocca l'hosting libero senza codice; da non lasciare sui siti dei clienti).
+- Indirizzo del Bridge: `https://bridge.lu3g.it` (costante `LU3G_TR_Auth::DEFAULT_BRIDGE`), sostituibile in `wp-config.php` con
+  `define( 'LU3G_TRANSFER_BRIDGE_URL', 'https://...' );`.
+- Solo per prove di sviluppo senza Bridge: `define( 'LU3G_TRANSFER_ALLOW_WITHOUT_BRIDGE', true );` sblocca l'hosting libero
+  senza codice (i Plesk restano spenti). Da non lasciare sui siti dei clienti.
+- Per i Plesk il plugin riceve dal Bridge accessi validi solo per quel trasferimento: alla fine (o se lo annulli) il Bridge
+  cambia la password FTP.
 - Le credenziali inserite restano nel database solo durante il trasferimento, cifrate con i sali di `wp-config.php`, e vengono cancellate alla fine.
 - L'installer caricato sulla destinazione ha un nome casuale, risponde solo con una chiave di 64 caratteri, scade dopo 6 ore e si cancella da solo.
 
@@ -33,13 +37,17 @@ Multisite non supportato.
 Ogni passo dura al massimo una dozzina di secondi, quindi regge i limiti degli hosting condivisi. La pagina va tenuta aperta;
 se si chiude, riaprendola si riprende. Dopo un errore (es. password del database sbagliata, corretta sulla destinazione) c'è **Riprendi**.
 
+**Sui Plesk** l'installer viene chiamato sull'IP del server con il nome a dominio (intestazione Host), quindi il dominio
+può puntare ancora al vecchio hosting. Se il sito è in https, il certificato si attiva su Plesk quando il dominio punta lì
+(o lo emette il Bridge, se configurato).
+
 **Indirizzo temporaneo**: se il dominio non punta ancora al nuovo spazio, si indica l'indirizzo con cui lo spazio risponde già
 (anteprima dell'hosting): l'installer viene chiamato lì, mentre il sito viene configurato con l'indirizzo definitivo.
 
 ## Struttura
 - `lu3g-transfer.php` – intestazione e avvio.
 - `includes/class-admin.php` – pagina e azioni admin-ajax (`test`, `start`, `step`, `resume`, `cancel`).
-- `includes/class-auth.php` – permessi e codice di conferma (Bridge: fase 2).
+- `includes/class-auth.php` – permessi, codice di conferma e chiamate al LU3G Bridge.
 - `includes/class-job.php` – regia del trasferimento a fasi.
 - `includes/class-db-export.php`, `includes/class-archive.php` – database e archivi a pezzi.
 - `includes/class-transport.php` – FTP/FTPS (estensione PHP) e SFTP (phpseclib).
@@ -55,5 +63,4 @@ se si chiude, riaprendola si riprende. Dopo un errore (es. password del database
 2. Aggiungi la sezione in `CHANGELOG.md` (diventa la nota della release).
 3. Da GitHub: Actions → Release → Run workflow su `main`, oppure `git tag vX.Y.Z && git push --tags`.
 
-Per comparire in LU3G Hub il repository deve essere pubblico, con la proprietà `Plugin_Wordpress` = `yes`.
-Va reso pubblico solo quando il Bridge è pronto.
+Il repository è pubblico con la proprietà `Plugin_Wordpress` = `yes`, quindi compare in LU3G Hub.

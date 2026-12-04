@@ -112,7 +112,10 @@
 		e.preventDefault();
 		var err = el( 'lu3g-tr-form-error' );
 		err.hidden = true;
-		el( 'lu3g-tr-start' ).disabled = true;
+		var btn = el( 'lu3g-tr-start' );
+		var label = btn.textContent;
+		btn.disabled = true;
+		btn.textContent = form.querySelector( '[name=destination]:checked' ).value === 'free' ? 'Verifico il codice…' : 'Preparo il Plesk (fino a un minuto)…';
 		post( 'start', formData() )
 			.then( function ( state ) {
 				show( state );
@@ -123,7 +126,8 @@
 				err.hidden = false;
 			} )
 			.finally( function () {
-				el( 'lu3g-tr-start' ).disabled = false;
+				btn.disabled = false;
+				btn.textContent = label;
 			} );
 	} );
 
@@ -147,6 +151,19 @@
 	proto.addEventListener( 'change', function () {
 		port.placeholder = proto.value === 'sftp' ? '22' : '21';
 	} );
+
+	// Campi dell'hosting libero solo quando serve; per i Plesk pensa a tutto il Bridge.
+	function syncDestination() {
+		var dest = ( form.querySelector( '[name=destination]:checked' ) || {} ).value || 'free';
+		form.querySelectorAll( '[data-for]' ).forEach( function ( node ) {
+			var want = node.getAttribute( 'data-for' );
+			node.hidden = want === 'plesk' ? dest === 'free' : want !== dest;
+		} );
+	}
+	form.querySelectorAll( '[name=destination]' ).forEach( function ( r ) {
+		r.addEventListener( 'change', syncDestination );
+	} );
+	syncDestination();
 
 	el( 'lu3g-tr-resume' ).addEventListener( 'click', function () {
 		var p = box.classList.contains( 'is-error' ) ? post( 'resume' ) : Promise.resolve( null );

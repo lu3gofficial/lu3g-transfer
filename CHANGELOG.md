@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0
+- Plesk 1 (5.9.54.220) e Plesk 2 (144.76.108.9) attivi: dopo il codice il LU3G Bridge crea un abbonamento nuovo con database e
+  FTP, il plugin trasferisce il sito e alla fine il Bridge cambia la password FTP.
+- Il codice di conferma è verificato dal Bridge per tutte le destinazioni; il registro del trasferimento dice chi l'ha avviato.
+- Sui Plesk l'installer viene chiamato sull'IP del server con il nome a dominio, quindi il DNS può puntare ancora al vecchio hosting.
+- Annullare un trasferimento verso Plesk avvisa il Bridge, che invalida gli accessi FTP.
+
 ## 0.1.0
 - Prima versione: pagina Strumenti → LU3G Transfer con le tre destinazioni (Plesk 1 e 2 in arrivo con il LU3G Bridge).
 - Hosting libero: accessi FTP, FTPS o SFTP con prova della connessione, dati del database di destinazione.

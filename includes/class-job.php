@@ -68,7 +68,9 @@ final class LU3G_TR_Job {
 	/**
 	 * Crea il lavoro (dopo la verifica del codice).
 	 *
-	 * @param array $input destination, site_url, reach_url, transport (protocol, host, port, user, pass, path), db (host, name, user, pass).
+	 * @param array $input destination, site_url, reach_url, reach_host (Host per raggiungere l'IP del Plesk), member,
+	 *                     transport (protocol, host, port, user, pass, path), db (host, name, user, pass),
+	 *                     provision_id e token (solo Plesk, per avvisare il Bridge a fine lavoro).
 	 * @return array|WP_Error
 	 */
 	public static function create( array $input ) {
@@ -93,10 +95,14 @@ final class LU3G_TR_Job {
 			'destination' => $input['destination'],
 			'site_url'    => untrailingslashit( $input['site_url'] ),
 			'reach_url'   => $input['reach_url'] ? untrailingslashit( $input['reach_url'] ) : '',
+			'reach_host'  => $input['reach_host'] ?? '',
+			'member'      => $input['member'] ?? '',
+			'provision'   => $input['provision_id'] ?? '',
 			'secrets'     => LU3G_TR_Vault::seal(
 				array(
 					'transport' => $input['transport'],
 					'db'        => $input['db'],
+					'token'     => $input['token'] ?? '',
 				)
 			),
 			'workdir'     => $workdir,
@@ -109,7 +115,10 @@ final class LU3G_TR_Job {
 			'log'         => array(),
 			'error'       => '',
 		);
-		self::log( $job, sprintf( 'Trasferimento verso %s avviato.', $job['site_url'] ) );
+		self::log( $job, sprintf( 'Trasferimento verso %s avviato da %s.', $job['site_url'], $job['member'] ? $job['member'] : 'utente' ) );
+		if ( $job['provision'] ) {
+			self::log( $job, 'Abbonamento, database e FTP creati sul Plesk dal LU3G Bridge.' );
+		}
 		self::save( $job );
 		return $job;
 	}
@@ -136,6 +145,10 @@ final class LU3G_TR_Job {
 					}
 					$t->close();
 				}
+			}
+			// il Bridge cambia la password FTP: va fatto dopo la pulizia, che la usa ancora
+			if ( ! empty( $job['provision'] ) ) {
+				LU3G_TR_Auth::complete( $job['provision'], $secrets['token'] ?? '', 'error' === $job['phase'] ? 'failed' : 'cancelled' );
 			}
 		}
 		if ( ! empty( $job['workdir'] ) && false !== strpos( $job['workdir'], 'lu3g-transfer-' ) ) {
@@ -435,19 +448,33 @@ final class LU3G_TR_Job {
 		self::log( $job, 'Installer e file temporanei rimossi dalla destinazione.' );
 
 		$home = ( $job['reach_url'] ? $job['reach_url'] : $job['site_url'] ) . '/';
-		$resp = wp_remote_get(
-			$home,
-			array(
-				'timeout'     => 30,
-				'redirection' => 3,
-				'sslverify'   => false,
-			)
+		$args = array(
+			'timeout'     => 30,
+			'redirection' => 0,
+			'sslverify'   => false,
 		);
+		if ( ! empty( $job['reach_host'] ) ) {
+			$args['headers'] = array( 'Host' => $job['reach_host'] );
+		}
+		$resp = wp_remote_get( $home, $args );
 		$code = is_wp_error( $resp ) ? 0 : (int) wp_remote_retrieve_response_code( $resp );
 		if ( $code >= 200 && $code < 400 ) {
 			self::log( $job, sprintf( 'Il nuovo sito risponde (HTTP %d).', $code ) );
 		} else {
 			self::log( $job, sprintf( 'Attenzione: il nuovo sito non risponde ancora come previsto (%s). Controlla dominio e certificato.', $code ? 'HTTP ' . $code : $resp->get_error_message() ) );
+		}
+
+		if ( ! empty( $job['provision'] ) ) {
+			$secrets = LU3G_TR_Vault::open( $job['secrets'] );
+			$done    = LU3G_TR_Auth::complete( $job['provision'], $secrets['token'] ?? '', 'done' );
+			if ( is_wp_error( $done ) ) {
+				self::log( $job, 'Attenzione: il LU3G Bridge non ha confermato la chiusura (' . $done->get_error_message() . '). Cambia la password FTP dell\'abbonamento su Plesk.' );
+			} else {
+				self::log( $job, 'LU3G Bridge avvisato: password FTP cambiata' . ( in_array( 'certificato SSL emesso', (array) ( $done['notes'] ?? array() ), true ) ? ', certificato SSL emesso.' : '.' ) );
+			}
+			if ( 0 === strpos( $job['site_url'], 'https://' ) && ! in_array( 'certificato SSL emesso', (array) ( $done['notes'] ?? array() ), true ) ) {
+				self::log( $job, 'Quando il dominio punta al server, attiva il certificato SSL (Let\'s Encrypt) su Plesk: il sito è configurato in https.' );
+			}
 		}
 
 		$job['phase']   = 'done';

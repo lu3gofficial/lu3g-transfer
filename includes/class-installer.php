@@ -66,7 +66,9 @@ final class LU3G_TR_Installer {
 			array(
 				'timeout'     => 90,
 				'redirection' => 0, // un redirect trasformerebbe il POST in GET e perderebbe la chiave
-				'sslverify'   => apply_filters( 'lu3g_transfer_sslverify', true ),
+				// via IP del Plesk il certificato non può corrispondere al dominio
+				'sslverify'   => empty( $job['reach_host'] ) ? apply_filters( 'lu3g_transfer_sslverify', true ) : false,
+				'headers'     => empty( $job['reach_host'] ) ? array() : array( 'Host' => $job['reach_host'] ),
 				'body'        => array_merge(
 					$args,
 					array(

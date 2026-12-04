@@ -1,0 +1,14 @@
+{
+    "name": "lu3gofficial/lu3g-transfer",
+    "description": "LU3G Transfer: trasferimento di un sito WordPress su un altro spazio",
+    "type": "wordpress-plugin",
+    "license": "GPL-2.0-or-later",
+    "require": {
+        "php": ">=7.4",
+        "phpseclib/phpseclib": "^3.0"
+    },
+    "config": {
+        "platform": { "php": "7.4" },
+        "optimize-autoloader": true
+    }
+}

@@ -1,0 +1,9 @@
+# Changelog
+
+## 0.1.0
+- Prima versione: pagina Strumenti → LU3G Transfer con le tre destinazioni (Plesk 1 e 2 in arrivo con il LU3G Bridge).
+- Hosting libero: accessi FTP, FTPS o SFTP con prova della connessione, dati del database di destinazione.
+- Trasferimento a passi: export del database, archivi da 20 MB, invio a fette da 4 MB, installer temporaneo sulla destinazione
+  che estrae, importa, sostituisce gli indirizzi (anche serializzati e Elementor), scrive wp-config.php e si cancella.
+- Codice di conferma obbligatorio: senza LU3G Bridge il trasferimento è bloccato (sblocco solo per sviluppo con
+  `LU3G_TRANSFER_ALLOW_WITHOUT_BRIDGE`).

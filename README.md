@@ -15,7 +15,7 @@ Multisite non supportato.
 ## Sicurezza
 - Serve essere amministratore (super amministratore su multisite) **e** avere il codice a 6 cifre del team LU3G,
   verificato dal LU3G Bridge. Le chiavi dei Plesk stanno solo sul Bridge, mai nel plugin.
-- Indirizzo del Bridge: `https://bridge.lu3g.it` (costante `LU3G_TR_Auth::DEFAULT_BRIDGE`), sostituibile in `wp-config.php` con
+- Indirizzo del Bridge: `https://bridge.lu3g.com` (costante `LU3G_TR_Auth::DEFAULT_BRIDGE`), sostituibile in `wp-config.php` con
   `define( 'LU3G_TRANSFER_BRIDGE_URL', 'https://...' );`.
 - Solo per prove di sviluppo senza Bridge: `define( 'LU3G_TRANSFER_ALLOW_WITHOUT_BRIDGE', true );` sblocca l'hosting libero
   senza codice (i Plesk restano spenti). Da non lasciare sui siti dei clienti.

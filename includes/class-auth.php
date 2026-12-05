@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class LU3G_TR_Auth {
 
-	const DEFAULT_BRIDGE = 'https://bridge.lu3g.it';
+	const DEFAULT_BRIDGE = 'https://bridge.lu3g.com';
 
 	public static function can_manage() {
 		return is_multisite() ? is_super_admin() : current_user_can( 'manage_options' );

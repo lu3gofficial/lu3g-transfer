@@ -1,6 +1,6 @@
 <?php
 /**
- * Pagina Strumenti → LU3G Transfer e azioni admin-ajax.
+ * Pagina LU3G → Transfer (sotto il menu di LU3G Hub; senza Hub, voce propria "LU3G Transfer") e azioni admin-ajax.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -13,22 +13,47 @@ final class LU3G_TR_Admin {
 	const NONCE = 'lu3g_transfer';
 
 	public static function init() {
-		add_action( 'admin_menu', array( __CLASS__, 'menu' ) );
-		add_action( 'network_admin_menu', array( __CLASS__, 'menu' ) );
-		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'assets' ) );
+		add_action( 'admin_menu', array( __CLASS__, 'menu' ), 20 ); // dopo LU3G Hub (priorità 10)
+		add_action( 'network_admin_menu', array( __CLASS__, 'menu' ), 20 );
+		add_filter( 'plugin_action_links_' . plugin_basename( LU3G_TR_FILE ), array( __CLASS__, 'links' ) );
 		foreach ( array( 'test', 'start', 'step', 'resume', 'cancel' ) as $a ) {
 			add_action( 'wp_ajax_lu3g_tr_' . $a, array( __CLASS__, 'ajax_' . $a ) );
 		}
 	}
 
-	public static function menu() {
-		add_management_page( 'LU3G Transfer', 'LU3G Transfer', is_multisite() ? 'manage_network' : 'manage_options', self::SLUG, array( __CLASS__, 'render' ) );
+	public static function url() {
+		return add_query_arg( 'page', self::SLUG, is_network_admin() ? network_admin_url( 'admin.php' ) : admin_url( 'admin.php' ) );
 	}
 
-	public static function assets( $hook ) {
-		if ( 'tools_page_' . self::SLUG !== $hook ) {
-			return;
+	/** Sotto il menu "LU3G" di LU3G Hub, come gli altri plugin LU3G; senza Hub, voce propria "LU3G Transfer". */
+	public static function menu() {
+		global $admin_page_hooks, $pagenow;
+		$cap = is_multisite() ? 'manage_network' : 'manage_options';
+		if ( isset( $admin_page_hooks['lu3g-hub'] ) ) {
+			$hook = add_submenu_page( 'lu3g-hub', 'LU3G Transfer', 'Transfer', $cap, self::SLUG, array( __CLASS__, 'render' ) );
+		} else {
+			$svg  = (string) file_get_contents( LU3G_TR_PATH . 'assets/lu3g-icon.svg' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+			$hook = add_menu_page( 'LU3G Transfer', 'LU3G Transfer', $cap, self::SLUG, array( __CLASS__, 'render' ), 'data:image/svg+xml;base64,' . base64_encode( $svg ), 84 ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
 		}
+		add_action( 'load-' . $hook, array( __CLASS__, 'load' ) );
+
+		// Fino alla 0.2.1 la pagina stava in Strumenti → LU3G Transfer: chi ha il vecchio indirizzo arriva qui.
+		if ( 'tools.php' === $pagenow && isset( $_GET['page'] ) && self::SLUG === $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- solo un rinvio
+			wp_safe_redirect( self::url() );
+			exit;
+		}
+	}
+
+	public static function load() {
+		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'assets' ) );
+	}
+
+	public static function links( $links ) {
+		array_unshift( $links, '<a href="' . esc_url( self::url() ) . '">Apri</a>' );
+		return $links;
+	}
+
+	public static function assets() {
 		wp_enqueue_style( 'lu3g-transfer', LU3G_TR_URL . 'assets/css/admin.css', array(), LU3G_TR_VERSION );
 		wp_enqueue_script( 'lu3g-transfer', LU3G_TR_URL . 'assets/js/admin.js', array(), LU3G_TR_VERSION, true );
 		wp_localize_script(

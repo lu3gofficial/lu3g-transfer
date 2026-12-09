@@ -86,7 +86,7 @@ final class LU3G_TR_Auth {
 	}
 
 	/** Avvisa il Bridge che il trasferimento è finito (cambia la password FTP data al plugin). */
-	public static function complete( $provision_id, $token, $status ) {
+	public static function complete( $provision_id, $token, $status, $dns = false ) {
 		if ( ! $provision_id ) {
 			return null;
 		}
@@ -96,6 +96,7 @@ final class LU3G_TR_Auth {
 				'provision_id' => $provision_id,
 				'token'        => $token,
 				'status'       => $status,
+				'dns'          => $dns ? 1 : 0,
 			)
 		);
 	}

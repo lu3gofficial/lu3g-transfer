@@ -200,9 +200,10 @@ final class LU3G_TR_Admin {
 				</div>
 
 				<section class="lt-card">
-					<?php echo self::head( 0, 'Sul nuovo sito', 'Due impostazioni applicate al sito appena trasferito.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- head() fa l'escape ?>
+					<?php echo self::head( 0, 'Sul nuovo sito', 'Impostazioni applicate a fine trasferimento.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- head() fa l'escape ?>
 					<div class="lt-grid">
 						<div class="lt-box"><label class="lt-toggle"><input type="checkbox" name="seo" value="1" checked><span class="lt-toggle__ui" aria-hidden="true"></span><span><strong>Visibile ai motori di ricerca</strong><small>Toglie la spunta "Scoraggia i motori di ricerca" (Impostazioni → Lettura), così il sito sul dominio ufficiale può essere indicizzato.</small></span></label></div>
+						<div class="lt-box" data-for="plesk"><label class="lt-toggle"><input type="checkbox" name="dns" value="1" checked><span class="lt-toggle__ui" aria-hidden="true"></span><span><strong>DNS su Shellrent</strong><small>Se il dominio è sul nostro account Shellrent, a fine trasferimento il dominio e il www vengono puntati al Plesk scelto. Posta e altri record restano com'erano.</small></span></label></div>
 						<div class="lt-box"><label class="lt-toggle"><input type="checkbox" name="maintenance" value="1" checked><span class="lt-toggle__ui" aria-hidden="true"></span><span><strong>Manutenzione attiva</strong><small>Installa e attiva LU3G Manutenzione con la schermata accesa: i visitatori la vedono finché non la spegni da LU3G → Manutenzione.</small></span></label></div>
 					</div>
 				</section>
@@ -333,6 +334,7 @@ final class LU3G_TR_Admin {
 				'options'      => array(
 					'seo'         => '1' === self::field( 'seo' ),
 					'maintenance' => '1' === self::field( 'maintenance' ),
+					'dns'         => 'free' !== $destination && '1' === self::field( 'dns' ),
 				),
 			)
 		);

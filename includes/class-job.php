@@ -101,6 +101,7 @@ final class LU3G_TR_Job {
 			'options'     => array(
 				'seo'         => ! empty( $input['options']['seo'] ),
 				'maintenance' => ! empty( $input['options']['maintenance'] ),
+				'dns'         => ! empty( $input['options']['dns'] ),
 			),
 			'secrets'     => LU3G_TR_Vault::seal(
 				array(
@@ -475,11 +476,16 @@ final class LU3G_TR_Job {
 
 		if ( ! empty( $job['provision'] ) ) {
 			$secrets = LU3G_TR_Vault::open( $job['secrets'] );
-			$done    = LU3G_TR_Auth::complete( $job['provision'], $secrets['token'] ?? '', 'done' );
+			$done    = LU3G_TR_Auth::complete( $job['provision'], $secrets['token'] ?? '', 'done', ! empty( $job['options']['dns'] ) );
 			if ( is_wp_error( $done ) ) {
 				self::log( $job, 'Attenzione: il LU3G Bridge non ha confermato la chiusura (' . $done->get_error_message() . '). Cambia la password FTP dell\'abbonamento su Plesk.' );
 			} else {
 				self::log( $job, 'LU3G Bridge avvisato: password FTP cambiata' . ( in_array( 'certificato SSL emesso', (array) ( $done['notes'] ?? array() ), true ) ? ', certificato SSL emesso.' : '.' ) );
+				foreach ( (array) ( $done['notes'] ?? array() ) as $note ) {
+					if ( 0 === strpos( (string) $note, 'DNS' ) ) {
+						self::log( $job, (string) $note . ( 0 === strpos( (string) $note, 'DNS aggiornati' ) ? '. La propagazione può richiedere da pochi minuti ad alcune ore.' : '.' ) );
+					}
+				}
 			}
 			if ( 0 === strpos( $job['site_url'], 'https://' ) && ! in_array( 'certificato SSL emesso', (array) ( $done['notes'] ?? array() ), true ) ) {
 				self::log( $job, 'Quando il dominio punta al server, attiva il certificato SSL (Let\'s Encrypt) su Plesk: il sito è configurato in https.' );

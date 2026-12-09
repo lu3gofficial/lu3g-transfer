@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.2
+- La pagina passa da Strumenti → LU3G Transfer al menu **LU3G → Transfer**, sotto LU3G Hub come gli altri plugin LU3G
+  (senza Hub: voce "LU3G Transfer" con il logo LU3G). Il vecchio indirizzo in Strumenti rimanda alla nuova pagina.
+- Link "Apri" nella pagina Plugin.
+
 ## 0.2.1
 - Sito di partenza in una sottocartella (es. testing.lu3g.com/i-pomi → ipomilu3g.it): oltre agli indirizzi completi ora
   vengono corretti i link relativi ("/i-pomi/...", anche in Elementor e nei menu) e il .htaccess (RewriteBase).

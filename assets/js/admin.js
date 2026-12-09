@@ -1,4 +1,4 @@
-/* LU3G Transfer – pagina Strumenti → LU3G Transfer */
+/* LU3G Transfer – pagina LU3G → Transfer */
 ( function () {
 	'use strict';
 

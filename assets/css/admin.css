@@ -1,4 +1,4 @@
-/* LU3G Transfer – pagina Strumenti → LU3G Transfer */
+/* LU3G Transfer – pagina LU3G → Transfer */
 .lu3g-tr { max-width: 900px; }
 .lu3g-tr-lead { font-size: 14px; }
 .lu3g-tr-card { background: #fff; border: 1px solid #dcdcde; border-radius: 8px; padding: 8px 24px 16px; margin: 16px 0; }
@@ -11,7 +11,7 @@
 .lu3g-tr-option em { color: #996800; font-style: normal; font-size: 12px; }
 .lu3g-tr-option.is-disabled { opacity: .6; cursor: not-allowed; }
 .lu3g-tr-inline { margin-left: 12px; }
-.lu3g-tr-code { width: 7em; font-size: 18px; letter-spacing: .15em; text-align: center; }
+input.lu3g-tr-code { width: 8em; font-size: 18px; letter-spacing: .15em; text-align: center; }
 .lu3g-tr-muted { color: #646970; }
 .lu3g-tr-ok { color: #00a32a; }
 .lu3g-tr-error { color: #d63638; font-weight: 600; }

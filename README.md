@@ -1,7 +1,7 @@
 # LU3G Transfer
 
 Trasferisce un sito WordPress (file e database) su un altro spazio, con gli indirizzi aggiornati, dalla pagina
-**Strumenti → LU3G Transfer**. Il sito di partenza resta com'è.
+**LU3G → Transfer** (sotto il menu di LU3G Hub, come gli altri plugin LU3G; senza Hub compare la voce "LU3G Transfer"). Il sito di partenza resta com'è.
 
 Requisiti: PHP 7.4+, WordPress 6.0+, estensione PHP `zip`. Sulla destinazione: PHP 7.4+, `zip`, `mysqli`.
 Multisite non supportato.

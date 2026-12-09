@@ -98,6 +98,10 @@ final class LU3G_TR_Job {
 			'reach_host'  => $input['reach_host'] ?? '',
 			'member'      => $input['member'] ?? '',
 			'provision'   => $input['provision_id'] ?? '',
+			'options'     => array(
+				'seo'         => ! empty( $input['options']['seo'] ),
+				'maintenance' => ! empty( $input['options']['maintenance'] ),
+			),
 			'secrets'     => LU3G_TR_Vault::seal(
 				array(
 					'transport' => $input['transport'],
@@ -445,6 +449,9 @@ final class LU3G_TR_Job {
 		if ( is_wp_error( $r ) ) {
 			return $r;
 		}
+		foreach ( (array) ( $r['notes'] ?? array() ) as $note ) {
+			self::log( $job, (string) $note );
+		}
 		self::log( $job, 'Installer e file temporanei rimossi dalla destinazione.' );
 
 		$home = ( $job['reach_url'] ? $job['reach_url'] : $job['site_url'] ) . '/';
@@ -460,6 +467,8 @@ final class LU3G_TR_Job {
 		$code = is_wp_error( $resp ) ? 0 : (int) wp_remote_retrieve_response_code( $resp );
 		if ( $code >= 200 && $code < 400 ) {
 			self::log( $job, sprintf( 'Il nuovo sito risponde (HTTP %d).', $code ) );
+		} elseif ( 503 === $code && ! empty( $job['options']['maintenance'] ) ) {
+			self::log( $job, 'Il nuovo sito risponde con la schermata di manutenzione (HTTP 503), come previsto.' );
 		} else {
 			self::log( $job, sprintf( 'Attenzione: il nuovo sito non risponde ancora come previsto (%s). Controlla dominio e certificato.', $code ? 'HTTP ' . $code : $resp->get_error_message() ) );
 		}

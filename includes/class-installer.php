@@ -44,6 +44,9 @@ final class LU3G_TR_Installer {
 			'work'                  => $job['remote_work'],
 			'sql'                   => self::SQL_NAME,
 			'source_has_index_html' => file_exists( ABSPATH . 'index.html' ),
+			'seo'                   => ! empty( $job['options']['seo'] ),
+			'maintenance'           => ! empty( $job['options']['maintenance'] ),
+			'maintenance_zip'       => 'https://github.com/lu3gofficial/lu3g-manutenzione/releases/latest/download/lu3g-manutenzione.zip',
 		);
 		$php = str_replace( '__LU3G_CONFIG__', base64_encode( wp_json_encode( $cfg ) ), $tpl );
 		return false === file_put_contents( $dest, $php ) ? new WP_Error( 'lu3g_tr_write', 'Non riesco a scrivere nella cartella di lavoro.' ) : true;

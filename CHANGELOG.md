@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1
+- Sito di partenza in una sottocartella (es. testing.lu3g.com/i-pomi → ipomilu3g.it): oltre agli indirizzi completi ora
+  vengono corretti i link relativi ("/i-pomi/...", anche in Elementor e nei menu) e il .htaccess (RewriteBase).
+- Sostituito anche l'indirizzo dei file di WordPress quando è diverso da quello del sito.
+
 ## 0.2.0
 - Plesk 1 (5.9.54.220) e Plesk 2 (144.76.108.9) attivi: dopo il codice il LU3G Bridge crea un abbonamento nuovo con database e
   FTP, il plugin trasferisce il sito e alla fine il Bridge cambia la password FTP.

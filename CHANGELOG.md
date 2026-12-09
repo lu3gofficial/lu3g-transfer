@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.5
+- Nuovo interruttore "DNS su Shellrent" (solo Plesk, attivo di default): a fine trasferimento il LU3G Bridge cerca il dominio
+  sull'account Shellrent e punta dominio e www al Plesk scelto. Il registro dice cosa è stato fatto o cosa fare a mano.
+  Richiede LU3G Bridge 1.0.5 con gli accessi Shellrent.
+
 ## 0.2.4
 - Nuova sezione "Sul nuovo sito", con due opzioni attive di default:
   - Visibile ai motori di ricerca: sul nuovo sito viene tolta la spunta "Scoraggia i motori di ricerca" (blog_public = 1).

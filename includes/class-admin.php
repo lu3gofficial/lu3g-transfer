@@ -46,6 +46,12 @@ final class LU3G_TR_Admin {
 
 	public static function load() {
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'assets' ) );
+		add_filter(
+			'admin_body_class',
+			function ( $c ) {
+				return $c . ' lu3g-transfer-page';
+			}
+		);
 	}
 
 	public static function links( $links ) {
@@ -55,6 +61,7 @@ final class LU3G_TR_Admin {
 
 	public static function assets() {
 		wp_enqueue_style( 'lu3g-transfer', LU3G_TR_URL . 'assets/css/admin.css', array(), LU3G_TR_VERSION );
+		wp_add_inline_style( 'lu3g-transfer', '@font-face{font-family:"LU3G Manrope";src:url(' . esc_url( LU3G_TR_URL . 'assets/fonts/manrope-latin-wght.woff2' ) . ') format("woff2");font-weight:200 800;font-display:swap}' );
 		wp_enqueue_script( 'lu3g-transfer', LU3G_TR_URL . 'assets/js/admin.js', array(), LU3G_TR_VERSION, true );
 		wp_localize_script(
 			'lu3g-transfer',
@@ -72,140 +79,146 @@ final class LU3G_TR_Admin {
 			wp_die( 'Permessi insufficienti.' );
 		}
 		global $wpdb;
-		$auth = LU3G_TR_Auth::status();
+		$auth     = LU3G_TR_Auth::status();
+		$plesk_ok = 'bridge' === $auth;
+		$logo     = (string) file_get_contents( LU3G_TR_PATH . 'assets/lu3g-logo.svg' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$states   = array(
+			'bridge'  => array( 'is-ok', 'Bridge collegato' ),
+			'dev'     => array( 'is-warn', 'Modalità di prova' ),
+			'blocked' => array( 'is-off', 'Bridge non configurato' ),
+		);
+		$state    = $states[ $auth ] ?? $states['blocked'];
 		?>
-		<div class="wrap lu3g-tr">
-			<h1>LU3G Transfer</h1>
-			<p class="lu3g-tr-lead">Copia questo sito (<strong><?php echo esc_html( home_url() ); ?></strong>) su un altro spazio: file, database e indirizzi aggiornati. Il sito attuale resta com'è.</p>
+		<div class="wrap lu3g-transfer"><h1 class="screen-reader-text">LU3G Transfer</h1>
+			<header class="lt-hero"><div class="lt-hero__glow" aria-hidden="true"></div>
+				<div class="lt-hero__brand"><div class="lt-hero__logo"><?php echo $logo; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- SVG del plugin ?></div><div>
+					<p class="lt-hero__eyebrow">LU3G Transfer</p>
+					<h2 class="lt-hero__title">Trasferisci il sito</h2>
+					<p class="lt-hero__lead">Copia questo sito su un altro spazio: file, database e indirizzi aggiornati, anche nei dati serializzati e in Elementor. Il sito attuale resta com'è.</p>
+				</div></div>
+				<dl class="lt-stats lt-stats--2">
+					<div><dt>Sito di partenza</dt><dd class="lt-stats__url"><?php echo esc_html( home_url() ); ?></dd></div>
+					<div><dt>Codici di conferma</dt><dd class="lt-stats__small lt-state <?php echo esc_attr( $state[0] ); ?>"><?php echo esc_html( $state[1] ); ?></dd></div>
+				</dl>
+			</header>
 
 			<?php if ( is_multisite() ) : ?>
-				<div class="notice notice-error inline"><p>I siti multisite non sono ancora supportati.</p></div>
+				<div class="lt-alert lt-alert--error" role="status"><strong>I siti multisite non sono ancora supportati.</strong></div>
+				</div>
 				<?php return; ?>
 			<?php endif; ?>
 
 			<?php if ( 'blocked' === $auth ) : ?>
-				<div class="notice notice-warning inline"><p>Indirizzo del LU3G Bridge non configurato: i trasferimenti sono bloccati.</p></div>
+				<div class="lt-alert lt-alert--warn" role="status"><strong>Indirizzo del LU3G Bridge non configurato:</strong> i trasferimenti sono bloccati.</div>
 			<?php elseif ( 'dev' === $auth ) : ?>
-				<div class="notice notice-info inline"><p>Modalità di prova attiva (<code>LU3G_TRANSFER_ALLOW_WITHOUT_BRIDGE</code>): l'hosting libero parte senza codice e i Plesk sono disattivati. Da non usare sui siti dei clienti.</p></div>
+				<div class="lt-alert lt-alert--warn" role="status"><strong>Modalità di prova attiva</strong> (<code>LU3G_TRANSFER_ALLOW_WITHOUT_BRIDGE</code>): l'hosting libero parte senza codice e i Plesk sono disattivati. Da non usare sui siti dei clienti.</div>
 			<?php endif; ?>
 
-			<div id="lu3g-tr-progress" class="lu3g-tr-card" hidden>
-				<h2 id="lu3g-tr-phase">—</h2>
-				<div class="lu3g-tr-bar"><span id="lu3g-tr-bar"></span></div>
-				<p id="lu3g-tr-percent" class="lu3g-tr-muted"></p>
-				<ol id="lu3g-tr-log" class="lu3g-tr-log"></ol>
-				<p class="lu3g-tr-actions">
-					<button type="button" class="button" id="lu3g-tr-cancel">Annulla trasferimento</button>
-					<button type="button" class="button button-primary" id="lu3g-tr-resume" hidden>Riprendi</button>
-					<button type="button" class="button" id="lu3g-tr-new" hidden>Nuovo trasferimento</button>
-					<a class="button button-primary" id="lu3g-tr-open" href="#" target="_blank" rel="noopener" hidden>Apri il nuovo sito</a>
-				</p>
-				<p class="lu3g-tr-muted">Tieni aperta questa pagina finché il trasferimento non è finito. Se la chiudi, riaprendola puoi riprendere da dove si era fermato.</p>
-			</div>
-
-			<form id="lu3g-tr-form" class="lu3g-tr-card" autocomplete="off">
-				<h2>1. Dove trasferire</h2>
-				<div class="lu3g-tr-dest">
-					<?php $plesk_ok = 'bridge' === $auth; ?>
-					<label class="lu3g-tr-option<?php echo $plesk_ok ? '' : ' is-disabled'; ?>">
-						<input type="radio" name="destination" value="plesk1" <?php checked( $plesk_ok ); ?> <?php disabled( ! $plesk_ok ); ?>>
-						<strong>Plesk 1</strong><span>Server LU3G 5.9.54.220. Abbonamento, database e FTP creati in automatico.</span>
-						<?php if ( ! $plesk_ok ) : ?><em>Richiede il LU3G Bridge</em><?php endif; ?>
-					</label>
-					<label class="lu3g-tr-option<?php echo $plesk_ok ? '' : ' is-disabled'; ?>">
-						<input type="radio" name="destination" value="plesk2" <?php disabled( ! $plesk_ok ); ?>>
-						<strong>Plesk 2</strong><span>Server LU3G 144.76.108.9. Tutto in automatico.</span>
-						<?php if ( ! $plesk_ok ) : ?><em>Richiede il LU3G Bridge</em><?php endif; ?>
-					</label>
-					<label class="lu3g-tr-option">
-						<input type="radio" name="destination" value="free" <?php checked( ! $plesk_ok ); ?>>
-						<strong>Hosting libero</strong><span>Qualsiasi hosting: servono accessi FTP o SFTP e un database vuoto.</span>
-					</label>
+			<div class="lt-body">
+			<section id="lu3g-tr-progress" class="lt-card lt-progress" hidden>
+				<div class="lt-progress__head"><h3 id="lu3g-tr-phase">—</h3></div>
+				<div class="lt-bar"><span id="lu3g-tr-bar"></span></div>
+				<p id="lu3g-tr-percent" class="lt-msg is-muted"></p>
+				<ol id="lu3g-tr-log" class="lt-log"></ol>
+				<div class="lt-actions">
+					<button type="button" class="lt-btn" id="lu3g-tr-cancel">Annulla trasferimento</button>
+					<button type="button" class="lt-btn lt-btn--primary" id="lu3g-tr-resume" hidden>Riprendi</button>
+					<button type="button" class="lt-btn" id="lu3g-tr-new" hidden>Nuovo trasferimento</button>
+					<a class="lt-btn lt-btn--primary" id="lu3g-tr-open" href="#" target="_blank" rel="noopener" hidden>Apri il nuovo sito</a>
 				</div>
+				<p class="lt-note">Tieni aperta questa pagina finché il trasferimento non è finito. Se la chiudi, riaprendola puoi riprendere da dove si era fermato.</p>
+			</section>
 
-				<h2>2. Nuovo sito</h2>
-				<table class="form-table" role="presentation">
-					<tr>
-						<th><label for="lu3g-site-url">Indirizzo del nuovo sito</label></th>
-						<td><input type="url" id="lu3g-site-url" name="site_url" class="regular-text" placeholder="https://www.nuovo-dominio.it" required>
-						<p class="description">Con https o http e con o senza www, esattamente come dovrà essere il sito.</p></td>
-					</tr>
-					<tr>
-						<th><label for="lu3g-reach-url">Indirizzo temporaneo</label></th>
-						<td><input type="url" id="lu3g-reach-url" name="reach_url" class="regular-text" placeholder="facoltativo">
-						<p class="description" data-for="free">Solo se il dominio non punta ancora al nuovo spazio: l'indirizzo con cui lo spazio risponde già (es. l'anteprima dell'hosting).</p>
-						<p class="description" data-for="plesk">Sui Plesk non serve: il nuovo spazio viene raggiunto tramite l'IP del server anche se il dominio non punta ancora lì.</p></td>
-					</tr>
-				</table>
+			<form id="lu3g-tr-form" autocomplete="off">
+				<section class="lt-card">
+					<?php echo self::head( 1, 'Dove trasferire', 'Sui Plesk LU3G il Bridge crea da solo abbonamento, database e FTP. Per un altro hosting servono i suoi accessi.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- head() fa l'escape ?>
+					<div class="lt-dest" role="radiogroup" aria-label="Dove trasferire">
+						<label class="lt-option<?php echo $plesk_ok ? '' : ' is-disabled'; ?>">
+							<input type="radio" name="destination" value="plesk1" <?php checked( $plesk_ok ); ?> <?php disabled( ! $plesk_ok ); ?>>
+							<span class="lt-option__name"><span class="lt-radio" aria-hidden="true"></span>Plesk 1</span>
+							<span class="lt-option__desc">Server LU3G 5.9.54.220. Abbonamento, database e FTP creati in automatico.</span>
+							<?php if ( ! $plesk_ok ) : ?><span class="lt-option__badge">Richiede il LU3G Bridge</span><?php endif; ?>
+						</label>
+						<label class="lt-option<?php echo $plesk_ok ? '' : ' is-disabled'; ?>">
+							<input type="radio" name="destination" value="plesk2" <?php disabled( ! $plesk_ok ); ?>>
+							<span class="lt-option__name"><span class="lt-radio" aria-hidden="true"></span>Plesk 2</span>
+							<span class="lt-option__desc">Server LU3G 144.76.108.9. Abbonamento, database e FTP creati in automatico.</span>
+							<?php if ( ! $plesk_ok ) : ?><span class="lt-option__badge">Richiede il LU3G Bridge</span><?php endif; ?>
+						</label>
+						<label class="lt-option">
+							<input type="radio" name="destination" value="free" <?php checked( ! $plesk_ok ); ?>>
+							<span class="lt-option__name"><span class="lt-radio" aria-hidden="true"></span>Hosting libero</span>
+							<span class="lt-option__desc">Qualsiasi hosting: servono accessi FTP o SFTP e un database vuoto.</span>
+						</label>
+					</div>
+				</section>
+
+				<section class="lt-card">
+					<?php echo self::head( 2, 'Nuovo sito', 'L\'indirizzo che avrà il sito, con https o http e con o senza www, esattamente come dovrà essere.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- head() fa l'escape ?>
+					<div class="lt-grid">
+						<label class="lt-field"><span>Indirizzo del nuovo sito</span>
+							<input type="url" id="lu3g-site-url" name="site_url" class="lt-input" placeholder="https://www.nuovo-dominio.it" required>
+							<small>Se il sito di partenza è in una sottocartella, il nuovo può stare direttamente nella radice del dominio.</small></label>
+						<label class="lt-field"><span>Indirizzo temporaneo</span>
+							<input type="url" id="lu3g-reach-url" name="reach_url" class="lt-input" placeholder="facoltativo">
+							<small data-for="free">Solo se il dominio non punta ancora al nuovo spazio: l'indirizzo con cui lo spazio risponde già (es. l'anteprima dell'hosting).</small>
+							<small data-for="plesk">Sui Plesk non serve: il nuovo spazio viene raggiunto tramite l'IP del server anche se il dominio non punta ancora lì.</small></label>
+					</div>
+				</section>
 
 				<div data-for="free">
-					<h2>3. Accesso ai file</h2>
-					<table class="form-table" role="presentation">
-						<tr>
-							<th><label for="lu3g-protocol">Protocollo</label></th>
-							<td><select id="lu3g-protocol" name="protocol">
+					<section class="lt-card">
+						<?php echo self::head( 3, 'Accesso ai file', 'Gli accessi FTP o SFTP del nuovo hosting.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- head() fa l'escape ?>
+						<div class="lt-grid lt-grid--3">
+							<label class="lt-field"><span>Host</span><input type="text" id="lu3g-host" name="host" class="lt-input" placeholder="ftp.nuovo-dominio.it"></label>
+							<label class="lt-field"><span>Protocollo</span><select id="lu3g-protocol" name="protocol">
 								<option value="sftp">SFTP (consigliato)</option>
 								<option value="ftps">FTPS (FTP con TLS)</option>
 								<option value="ftp">FTP (non cifrato)</option>
-							</select></td>
-						</tr>
-						<tr>
-							<th><label for="lu3g-host">Host</label></th>
-							<td><input type="text" id="lu3g-host" name="host" class="regular-text" placeholder="ftp.nuovo-dominio.it">
-							<label class="lu3g-tr-inline">Porta <input type="number" name="port" class="small-text" placeholder="22"></label></td>
-						</tr>
-						<tr>
-							<th><label for="lu3g-user">Utente</label></th>
-							<td><input type="text" id="lu3g-user" name="user" class="regular-text" autocomplete="off"></td>
-						</tr>
-						<tr>
-							<th><label for="lu3g-pass">Password</label></th>
-							<td><input type="password" id="lu3g-pass" name="pass" class="regular-text" autocomplete="new-password"></td>
-						</tr>
-						<tr>
-							<th><label for="lu3g-path">Cartella del sito</label></th>
-							<td><input type="text" id="lu3g-path" name="path" class="regular-text" placeholder="/httpdocs">
-							<p class="description">La cartella che il dominio apre sul server (su Plesk di solito <code>/httpdocs</code>, su cPanel <code>/public_html</code>). Vuota = cartella iniziale dell'utente.</p>
-							<p><button type="button" class="button" id="lu3g-tr-test">Prova la connessione</button> <span id="lu3g-tr-test-result" class="lu3g-tr-muted"></span></p></td>
-						</tr>
-					</table>
+							</select></label>
+							<label class="lt-field"><span>Porta</span><input type="number" name="port" class="lt-input" placeholder="22"></label>
+						</div>
+						<div class="lt-grid" style="margin-top:18px">
+							<label class="lt-field"><span>Utente</span><input type="text" id="lu3g-user" name="user" class="lt-input" autocomplete="off"></label>
+							<label class="lt-field"><span>Password</span><input type="password" id="lu3g-pass" name="pass" class="lt-input" autocomplete="new-password"></label>
+							<label class="lt-field lt-field--wide"><span>Cartella del sito</span><input type="text" id="lu3g-path" name="path" class="lt-input" placeholder="/httpdocs">
+								<small>La cartella che il dominio apre sul server (su Plesk di solito <code>/httpdocs</code>, su cPanel <code>/public_html</code>). Vuota = cartella iniziale dell'utente.</small></label>
+						</div>
+						<div class="lt-inline"><button type="button" class="lt-btn" id="lu3g-tr-test">Prova la connessione</button> <span id="lu3g-tr-test-result" class="lt-msg is-muted"></span></div>
+					</section>
 
-					<h2>4. Database di destinazione</h2>
-					<p class="lu3g-tr-muted">Un database vuoto creato sul nuovo hosting. Le tabelle con prefisso <code><?php echo esc_html( $wpdb->prefix ); ?></code> eventualmente presenti verranno sostituite.</p>
-					<table class="form-table" role="presentation">
-						<tr>
-							<th><label for="lu3g-db-host">Host del database</label></th>
-							<td><input type="text" id="lu3g-db-host" name="db_host" class="regular-text" value="localhost"></td>
-						</tr>
-						<tr>
-							<th><label for="lu3g-db-name">Nome del database</label></th>
-							<td><input type="text" id="lu3g-db-name" name="db_name" class="regular-text"></td>
-						</tr>
-						<tr>
-							<th><label for="lu3g-db-user">Utente</label></th>
-							<td><input type="text" id="lu3g-db-user" name="db_user" class="regular-text" autocomplete="off"></td>
-						</tr>
-						<tr>
-							<th><label for="lu3g-db-pass">Password</label></th>
-							<td><input type="password" id="lu3g-db-pass" name="db_pass" class="regular-text" autocomplete="new-password"></td>
-						</tr>
-					</table>
+					<section class="lt-card">
+						<?php echo self::head( 4, 'Database di destinazione', 'Un database vuoto creato sul nuovo hosting.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- head() fa l'escape ?>
+						<div class="lt-grid">
+							<label class="lt-field"><span>Host del database</span><input type="text" id="lu3g-db-host" name="db_host" class="lt-input" value="localhost"></label>
+							<label class="lt-field"><span>Nome del database</span><input type="text" id="lu3g-db-name" name="db_name" class="lt-input"></label>
+							<label class="lt-field"><span>Utente</span><input type="text" id="lu3g-db-user" name="db_user" class="lt-input" autocomplete="off"></label>
+							<label class="lt-field"><span>Password</span><input type="password" id="lu3g-db-pass" name="db_pass" class="lt-input" autocomplete="new-password"></label>
+						</div>
+						<p class="lt-note">Le tabelle con prefisso <code><?php echo esc_html( $wpdb->prefix ); ?></code> eventualmente già presenti nel database verranno sostituite.</p>
+					</section>
 				</div>
 
-				<h2>Conferma</h2>
-				<table class="form-table" role="presentation">
-					<tr>
-						<th><label for="lu3g-code">Codice di conferma</label></th>
-						<td><input type="text" id="lu3g-code" name="code" data-hide-dev="1" class="small-text lu3g-tr-code" inputmode="numeric" pattern="[0-9 ]*" maxlength="7" placeholder="000000">
-						<p class="description">Il codice a 6 cifre dell'app di autenticazione del team LU3G.</p></td>
-					</tr>
-				</table>
+				<section class="lt-card">
+					<?php echo self::head( 0, 'Conferma', 'Ogni trasferimento va confermato da una persona del team LU3G.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- head() fa l'escape ?>
+					<div class="lt-confirm">
+						<input type="text" id="lu3g-code" name="code" data-hide-dev="1" class="lt-input lt-code" inputmode="numeric" pattern="[0-9 ]*" maxlength="7" placeholder="000000" aria-label="Codice di conferma">
+						<small class="lt-help">Il codice a 6 cifre dell'app di autenticazione (Google Authenticator, Microsoft Authenticator, 1Password) collegata al LU3G Bridge.</small>
+					</div>
+				</section>
 
-				<p class="lu3g-tr-error" id="lu3g-tr-form-error" hidden></p>
-				<p><button type="submit" class="button button-primary button-hero" id="lu3g-tr-start" <?php disabled( 'blocked', $auth ); ?>>Avvia il trasferimento</button></p>
+				<p class="lt-msg is-error" id="lu3g-tr-form-error" hidden></p>
+				<div class="lt-savebar"><span class="lt-savebar__text">Il sito attuale non viene toccato: si crea una copia sul nuovo spazio.</span><span class="lt-savebar__actions"><button type="submit" class="lt-btn lt-btn--primary" id="lu3g-tr-start" <?php disabled( 'blocked', $auth ); ?>>Avvia il trasferimento</button></span></div>
 			</form>
+			</div>
+			<p class="lt-foot">LU3G Transfer <?php echo esc_html( LU3G_TR_VERSION ); ?></p>
 		</div>
 		<?php
+	}
+
+	/** Titolo di una card, con il numero del passo (0 = senza numero). */
+	private static function head( $n, $title, $desc = '' ) {
+		return '<div class="lt-card__head"><h3>' . ( $n ? '<span class="lt-step">' . (int) $n . '</span>' : '' ) . esc_html( $title ) . '</h3>' . ( $desc ? '<p>' . esc_html( $desc ) . '</p>' : '' ) . '</div>';
 	}
 
 	/* ------------------------------------------------------------------ ajax */

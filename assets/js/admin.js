@@ -55,7 +55,7 @@
 		el( 'lu3g-tr-phase' ).textContent = state.label;
 		el( 'lu3g-tr-bar' ).style.width = state.percent + '%';
 		el( 'lu3g-tr-percent' ).textContent = state.phase === 'error' ? state.error : state.percent + '%';
-		el( 'lu3g-tr-percent' ).className = state.phase === 'error' ? 'lu3g-tr-error' : 'lu3g-tr-muted';
+		el( 'lu3g-tr-percent' ).className = state.phase === 'error' ? 'lt-msg is-error' : 'lt-progress__pct';
 		box.classList.toggle( 'is-error', state.phase === 'error' );
 		box.classList.toggle( 'is-done', state.phase === 'done' );
 
@@ -96,7 +96,7 @@
 			.catch( function ( e ) {
 				running = false;
 				el( 'lu3g-tr-percent' ).textContent = e.message;
-				el( 'lu3g-tr-percent' ).className = 'lu3g-tr-error';
+				el( 'lu3g-tr-percent' ).className = 'lt-msg is-error';
 				el( 'lu3g-tr-resume' ).hidden = false;
 			} );
 	}
@@ -134,15 +134,15 @@
 	el( 'lu3g-tr-test' ).addEventListener( 'click', function () {
 		var out = el( 'lu3g-tr-test-result' );
 		out.textContent = 'Provo…';
-		out.className = 'lu3g-tr-muted';
+		out.className = 'lt-msg is-muted';
 		post( 'test', formData() )
 			.then( function ( d ) {
 				out.textContent = d.message;
-				out.className = 'lu3g-tr-ok';
+				out.className = 'lt-msg is-ok';
 			} )
 			.catch( function ( ex ) {
 				out.textContent = ex.message;
-				out.className = 'lu3g-tr-error';
+				out.className = 'lt-msg is-error';
 			} );
 	} );
 
@@ -158,6 +158,10 @@
 		form.querySelectorAll( '[data-for]' ).forEach( function ( node ) {
 			var want = node.getAttribute( 'data-for' );
 			node.hidden = want === 'plesk' ? dest === 'free' : want !== dest;
+		} );
+		// card della destinazione scelta evidenziata, come la scelta del logo in LU3G Manutenzione
+		form.querySelectorAll( '.lt-option' ).forEach( function ( card ) {
+			card.classList.toggle( 'is-checked', card.querySelector( 'input' ).checked );
 		} );
 	}
 	form.querySelectorAll( '[name=destination]' ).forEach( function ( r ) {

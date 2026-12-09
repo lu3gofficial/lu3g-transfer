@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.3
+- Grafica uguale a LU3G Manutenzione: intestazione scura con logo LU3G e stato del Bridge, card bianche numerate,
+  destinazioni a riquadri, campi e pulsanti LU3G, font Manrope, barra in basso con "Avvia il trasferimento",
+  avanzamento con registro su sfondo scuro. Nessun cambiamento al funzionamento.
+
 ## 0.2.2
 - La pagina passa da Strumenti → LU3G Transfer al menu **LU3G → Transfer**, sotto LU3G Hub come gli altri plugin LU3G
   (senza Hub: voce "LU3G Transfer" con il logo LU3G). Il vecchio indirizzo in Strumenti rimanda alla nuova pagina.

@@ -38,6 +38,7 @@ final class LU3G_TR_Installer {
 			),
 			'prefix'                => $wpdb->prefix,
 			'old_url'               => untrailingslashit( home_url() ),
+			'old_site_url'          => untrailingslashit( site_url() ),
 			'new_url'               => untrailingslashit( $job['site_url'] ),
 			'old_path'              => LU3G_TR_Archive::root(),
 			'work'                  => $job['remote_work'],

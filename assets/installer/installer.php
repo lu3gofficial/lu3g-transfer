@@ -100,6 +100,31 @@ function lu3g_pairs() {
 		'http%3A%2F%2F' . rawurlencode( $old_hp )  => rawurlencode( $new ),
 		'https%3A%2F%2F' . rawurlencode( $old_hp ) => rawurlencode( $new ),
 	);
+	// indirizzo dei file di WordPress, se diverso da quello del sito (es. WordPress in /wp)
+	if ( ! empty( $cfg['old_site_url'] ) ) {
+		$os = preg_replace( '#^https?://#i', '', rtrim( $cfg['old_site_url'], '/' ) );
+		if ( 0 === strpos( $os, $old_hp . '/' ) ) {
+			// stessa base: le coppie sopra bastano
+		} elseif ( $os !== $old_hp ) {
+			$pairs[ 'http://' . $os ]  = $new;
+			$pairs[ 'https://' . $os ] = $new;
+			$pairs[ $esc( 'http://' . $os ) ]  = $esc( $new );
+			$pairs[ $esc( 'https://' . $os ) ] = $esc( $new );
+		}
+	}
+	// sito in una sottocartella (es. testing.lu3g.com/i-pomi → ipomilu3g.it): anche i link relativi
+	// "/i-pomi/..." vanno riportati alla nuova cartella. Solo dopo virgolette, parentesi o "=",
+	// cioè dove inizia un link, per non toccare testi che contengono la stessa parola.
+	list( $old_rel, $new_rel ) = lu3g_rel();
+	if ( '' !== $old_rel ) {
+		foreach ( array( '"', "'", '(', '=', '\\"' ) as $q ) {
+			$pairs[ $q . $old_rel . '/' ]              = $q . $new_rel . '/';
+			$pairs[ $q . $esc( $old_rel . '/' ) ]      = $q . $esc( $new_rel . '/' );
+			$pairs[ $q . $old_rel . $q[ strlen( $q ) - 1 ] ] = $q . ( '' === $new_rel ? '/' : $new_rel ) . $q[ strlen( $q ) - 1 ];
+		}
+		$pairs[ '"' . $esc( $old_rel ) . '"' ] = '"' . ( '' === $new_rel ? '\\/' : $esc( $new_rel ) ) . '"';
+		unset( $pairs[ '(' . $old_rel . '(' ], $pairs[ '=' . $old_rel . '=' ] );
+	}
 	$old_path = rtrim( (string) $cfg['old_path'], '/' );
 	if ( '' !== $old_path && $old_path !== LU3G_ROOT ) {
 		$pairs[ $old_path . '/' ]       = LU3G_ROOT . '/';
@@ -113,11 +138,34 @@ function lu3g_pairs() {
 	return $pairs;
 }
 
+/** .htaccess di WordPress scritto per la sottocartella di partenza (RewriteBase /i-pomi/ ecc.). */
+function lu3g_fix_htaccess() {
+	global $cfg;
+	$f = LU3G_ROOT . '/.htaccess';
+	if ( ! is_file( $f ) ) {
+		return;
+	}
+	list( $old_rel, $new_rel ) = lu3g_rel();
+	if ( '' === $old_rel ) {
+		return;
+	}
+	$h   = file_get_contents( $f );
+	$out = preg_replace( '#(^|\s)' . preg_quote( $old_rel, '#' ) . '/#m', '$1' . $new_rel . '/', $h );
+	$out = strtr( $out, lu3g_pairs() );
+	if ( $out !== $h ) {
+		file_put_contents( $f, $out );
+	}
+}
+
 /** Testi che, se assenti, rendono inutile ogni sostituzione nel valore (controllo veloce). */
 function lu3g_needles() {
 	$n = array();
 	foreach ( array_keys( lu3g_pairs() ) as $k ) {
 		$n[ preg_replace( '#^(https?:)?(\\\\?/){2}|^https?%3A%2F%2F#i', '', $k ) ] = true;
+	}
+	list( $old_rel ) = lu3g_rel();
+	if ( '' !== $old_rel ) {
+		$n[ $old_rel ] = true;
 	}
 	return array_keys( $n );
 }
@@ -156,7 +204,25 @@ function lu3g_replace_value( $s ) {
 		}
 		return $s;
 	}
+	list( $old_rel, $new_rel ) = lu3g_rel();
+	if ( '' !== $old_rel ) {
+		// valore che è tutto un link relativo (es. voce di menu "/i-pomi/contatti/")
+		if ( $s === $old_rel ) {
+			return '' === $new_rel ? '/' : $new_rel;
+		}
+		if ( 0 === strpos( $s, $old_rel . '/' ) ) {
+			return $new_rel . '/' . strtr( substr( $s, strlen( $old_rel ) + 1 ), lu3g_pairs() );
+		}
+	}
 	return strtr( $s, lu3g_pairs() );
+}
+
+/** Cartella del sito di partenza e di arrivo nell'indirizzo ("/i-pomi" e ""), se diverse. */
+function lu3g_rel() {
+	global $cfg;
+	$old_rel = rtrim( (string) parse_url( $cfg['old_url'], PHP_URL_PATH ), '/' );
+	$new_rel = rtrim( (string) parse_url( $cfg['new_url'], PHP_URL_PATH ), '/' );
+	return $old_rel === $new_rel ? array( '', '' ) : array( $old_rel, $new_rel );
 }
 
 /** Rilegge un valore serializzato a partire da $i e lo riscrive con le stringhe sostituite. */
@@ -456,6 +522,7 @@ switch ( $action ) {
 			lu3g_fail( 'Non riesco a scrivere wp-config.php.' );
 		}
 		@unlink( $src );
+		lu3g_fix_htaccess();
 		lu3g_out( array( 'ok' => true ) );
 
 	case 'finish':

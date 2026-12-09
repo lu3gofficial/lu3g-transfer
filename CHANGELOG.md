@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.4
+- Nuova sezione "Sul nuovo sito", con due opzioni attive di default:
+  - Visibile ai motori di ricerca: sul nuovo sito viene tolta la spunta "Scoraggia i motori di ricerca" (blog_public = 1).
+  - Manutenzione attiva: LU3G Manutenzione viene installato (dall'ultima release su GitHub, se non c'è già), attivato e acceso.
+- Il controllo finale considera normale la risposta 503 della schermata di manutenzione.
+
 ## 0.2.3
 - Grafica uguale a LU3G Manutenzione: intestazione scura con logo LU3G e stato del Bridge, card bianche numerate,
   destinazioni a riquadri, campi e pulsanti LU3G, font Manrope, barra in basso con "Avvia il trasferimento",

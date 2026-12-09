@@ -200,6 +200,14 @@ final class LU3G_TR_Admin {
 				</div>
 
 				<section class="lt-card">
+					<?php echo self::head( 0, 'Sul nuovo sito', 'Due impostazioni applicate al sito appena trasferito.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- head() fa l'escape ?>
+					<div class="lt-grid">
+						<div class="lt-box"><label class="lt-toggle"><input type="checkbox" name="seo" value="1" checked><span class="lt-toggle__ui" aria-hidden="true"></span><span><strong>Visibile ai motori di ricerca</strong><small>Toglie la spunta "Scoraggia i motori di ricerca" (Impostazioni → Lettura), così il sito sul dominio ufficiale può essere indicizzato.</small></span></label></div>
+						<div class="lt-box"><label class="lt-toggle"><input type="checkbox" name="maintenance" value="1" checked><span class="lt-toggle__ui" aria-hidden="true"></span><span><strong>Manutenzione attiva</strong><small>Installa e attiva LU3G Manutenzione con la schermata accesa: i visitatori la vedono finché non la spegni da LU3G → Manutenzione.</small></span></label></div>
+					</div>
+				</section>
+
+				<section class="lt-card">
 					<?php echo self::head( 0, 'Conferma', 'Ogni trasferimento va confermato da una persona del team LU3G.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- head() fa l'escape ?>
 					<div class="lt-confirm">
 						<input type="text" id="lu3g-code" name="code" data-hide-dev="1" class="lt-input lt-code" inputmode="numeric" pattern="[0-9 ]*" maxlength="7" placeholder="000000" aria-label="Codice di conferma">
@@ -322,6 +330,10 @@ final class LU3G_TR_Admin {
 				'db'           => $db,
 				'provision_id' => (string) ( $auth['provision_id'] ?? '' ),
 				'token'        => (string) ( $auth['token'] ?? '' ),
+				'options'      => array(
+					'seo'         => '1' === self::field( 'seo' ),
+					'maintenance' => '1' === self::field( 'maintenance' ),
+				),
 			)
 		);
 		if ( is_wp_error( $job ) ) {

@@ -138,6 +138,88 @@ function lu3g_pairs() {
 	return $pairs;
 }
 
+/* ---------------------------------------------------- impostazioni del nuovo sito */
+
+function lu3g_get_option( $db, $name ) {
+	global $cfg;
+	$p = '`' . str_replace( '`', '``', $cfg['prefix'] . 'options' ) . '`';
+	$r = $db->query( "SELECT option_value FROM $p WHERE option_name = '" . $db->real_escape_string( $name ) . "' LIMIT 1" );
+	$row = $r ? $r->fetch_row() : null;
+	return $row ? $row[0] : null;
+}
+
+function lu3g_set_option( $db, $name, $value ) {
+	global $cfg;
+	$p = '`' . str_replace( '`', '``', $cfg['prefix'] . 'options' ) . '`';
+	$n = $db->real_escape_string( $name );
+	$v = $db->real_escape_string( $value );
+	return $db->query( "INSERT INTO $p (option_name, option_value, autoload) VALUES ('$n', '$v', 'yes') ON DUPLICATE KEY UPDATE option_value = VALUES(option_value)" );
+}
+
+/** Installa (se manca) e attiva LU3G Manutenzione, con la manutenzione accesa. Restituisce la riga per il registro. */
+function lu3g_maintenance( $db ) {
+	global $cfg;
+	$slug    = 'lu3g-manutenzione/lu3g-manutenzione.php';
+	$plugins = LU3G_ROOT . '/wp-content/plugins';
+	$note    = '';
+	if ( ! is_file( $plugins . '/' . $slug ) ) {
+		$err = lu3g_install_zip( (string) $cfg['maintenance_zip'], $plugins );
+		if ( '' !== $err ) {
+			return 'Attenzione: LU3G Manutenzione non installato (' . $err . '). Installalo da LU3G Hub e accendi la manutenzione.';
+		}
+		$note = 'LU3G Manutenzione installato, ';
+	}
+	$active = @unserialize( (string) lu3g_get_option( $db, 'active_plugins' ), array( 'allowed_classes' => false ) );
+	$active = is_array( $active ) ? array_values( $active ) : array();
+	if ( ! in_array( $slug, $active, true ) ) {
+		$active[] = $slug;
+		sort( $active );
+		lu3g_set_option( $db, 'active_plugins', serialize( $active ) );
+		$note .= ( $note ? 'attivato' : 'LU3G Manutenzione attivato' ) . ' ';
+	}
+	$s = @unserialize( (string) lu3g_get_option( $db, 'lu3g_manutenzione' ), array( 'allowed_classes' => false ) );
+	$s = is_array( $s ) ? $s : array();
+	$s['enabled'] = true;
+	lu3g_set_option( $db, 'lu3g_manutenzione', serialize( $s ) );
+	return ( $note ? rtrim( $note ) . ' e manutenzione' : 'Manutenzione' ) . ' accesa: i visitatori vedono la schermata finché non la spegni da LU3G → Manutenzione.';
+}
+
+/** Scarica uno zip di plugin (con i redirect di GitHub) e lo estrae in $dir. Stringa vuota se va tutto bene. */
+function lu3g_install_zip( $url, $dir ) {
+	if ( ! class_exists( 'ZipArchive' ) ) {
+		return 'manca ZipArchive';
+	}
+	$tmp = LU3G_WORK . '/plugin-' . bin2hex( random_bytes( 4 ) ) . '.zip';
+	$ok  = false;
+	if ( function_exists( 'curl_init' ) ) {
+		$fh = fopen( $tmp, 'wb' );
+		$ch = curl_init( $url );
+		curl_setopt_array( $ch, array( CURLOPT_FILE => $fh, CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 5, CURLOPT_TIMEOUT => 60, CURLOPT_USERAGENT => 'LU3G-Transfer' ) );
+		$ok   = curl_exec( $ch ) && 200 === (int) curl_getinfo( $ch, CURLINFO_RESPONSE_CODE );
+		curl_close( $ch );
+		fclose( $fh );
+	} elseif ( ini_get( 'allow_url_fopen' ) ) {
+		$data = @file_get_contents( $url, false, stream_context_create( array( 'http' => array( 'timeout' => 60, 'user_agent' => 'LU3G-Transfer' ) ) ) );
+		$ok   = false !== $data && false !== file_put_contents( $tmp, $data );
+	}
+	if ( ! $ok || filesize( $tmp ) < 1000 ) {
+		@unlink( $tmp );
+		return 'download da GitHub non riuscito';
+	}
+	$zip = new ZipArchive();
+	if ( true !== $zip->open( $tmp ) ) {
+		@unlink( $tmp );
+		return 'archivio non valido';
+	}
+	if ( ! is_dir( $dir ) ) {
+		@mkdir( $dir, 0755, true );
+	}
+	$done = $zip->extractTo( $dir );
+	$zip->close();
+	@unlink( $tmp );
+	return $done ? '' : 'estrazione non riuscita';
+}
+
 /** .htaccess di WordPress scritto per la sottocartella di partenza (RewriteBase /i-pomi/ ecc.). */
 function lu3g_fix_htaccess() {
 	global $cfg;
@@ -538,6 +620,16 @@ switch ( $action ) {
 			$db->query( "DELETE FROM `" . str_replace( '`', '``', $cfg['prefix'] . 'postmeta' ) . "` WHERE meta_key = '_elementor_css'" );
 			$db->query( "DELETE FROM $p WHERE option_name = '_elementor_global_css'" );
 		}
+		$notes = array();
+		// "Scoraggia i motori di ricerca" tolto: il sito sul dominio ufficiale deve poter essere indicizzato
+		if ( ! empty( $cfg['seo'] ) ) {
+			lu3g_set_option( $db, 'blog_public', '1' );
+			$notes[] = 'Motori di ricerca abilitati: tolta la spunta "Scoraggia i motori di ricerca".';
+		}
+		// LU3G Manutenzione installato (se manca), attivato e con la schermata accesa
+		if ( ! empty( $cfg['maintenance'] ) ) {
+			$notes[] = lu3g_maintenance( $db );
+		}
 		// pagina predefinita dell'hosting (es. index.html di Plesk) che passerebbe davanti a WordPress
 		if ( empty( $cfg['source_has_index_html'] ) && is_file( LU3G_ROOT . '/index.html' ) ) {
 			@rename( LU3G_ROOT . '/index.html', LU3G_ROOT . '/index.html.lu3g-old' );
@@ -548,7 +640,7 @@ switch ( $action ) {
 		}
 		@rmdir( LU3G_WORK );
 		@unlink( __FILE__ );
-		lu3g_out( array( 'ok' => true ) );
+		lu3g_out( array( 'ok' => true, 'notes' => $notes ) );
 }
 
 lu3g_fail( 'not found', 404 );

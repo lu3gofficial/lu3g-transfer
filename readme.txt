@@ -3,7 +3,7 @@ Contributors: lu3g
 Tags: migration, transfer, ftp, sftp, plesk
 Requires at least: 6.0
 Requires PHP: 7.4
-Stable tag: 0.2.3
+Stable tag: 0.2.4
 License: GPLv2 or later
 
 Trasferisce il sito (file e database) su un altro spazio: sui Plesk LU3G o su un hosting qualsiasi via FTP/SFTP.
@@ -20,6 +20,9 @@ e il plugin trasferisce file e database aggiornando gli indirizzi. Il sito di pa
 Il plugin si aggiorna da solo dalle release di https://github.com/lu3gofficial/lu3g-transfer.
 
 == Changelog ==
+
+= 0.2.4 =
+* Sul nuovo sito, attive di default: via la spunta "Scoraggia i motori di ricerca" e LU3G Manutenzione installato e acceso.
 
 = 0.2.3 =
 * Nuova grafica, uguale a LU3G Manutenzione: intestazione scura con logo, card, scelta della destinazione a riquadri, barra in basso con Avvia.

@@ -166,8 +166,9 @@ final class LU3G_TR_Admin {
 					</div>
 				</section>
 
-				<section class="lt-card" id="lu3g-sr-note" hidden>
-					<?php echo self::head( 3, 'Hosting Shellrent trovato', 'È un hosting del vostro account Shellrent: accessi FTP e database nuovo li prende il LU3G Bridge, non serve inserire nulla. A fine trasferimento imposta anche DNS e certificato SSL.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- head() fa l'escape ?>
+				<section class="lt-card lt-srcheck" id="lu3g-sr-check" data-state="empty" hidden aria-live="polite">
+					<span class="lt-srcheck__icon" aria-hidden="true"></span>
+					<div><strong id="lu3g-sr-title"></strong><p id="lu3g-sr-desc"></p></div>
 				</section>
 				<div data-for="free" id="lu3g-manual">
 					<section class="lt-card">

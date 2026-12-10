@@ -116,7 +116,7 @@
 		var label = btn.textContent;
 		btn.disabled = true;
 		var dest = form.querySelector( '[name=destination]:checked' ).value;
-		btn.textContent = dest === 'free' ? ( shellrent ? 'Preparo l\'hosting Shellrent…' : 'Verifico il codice…' ) : 'Preparo il Plesk (fino a un minuto)…';
+		btn.textContent = dest === 'free' ? ( srState === 'shellrent' ? 'Preparo l\'hosting Shellrent…' : 'Verifico il codice…' ) : 'Preparo il Plesk (fino a un minuto)…';
 		post( 'start', formData() )
 			.then( function ( state ) {
 				show( state );
@@ -153,29 +153,58 @@
 		port.placeholder = proto.value === 'sftp' ? '22' : '21';
 	} );
 
-	// Hosting libero: se il dominio è un hosting Shellrent dell'account gli accessi li prende il Bridge.
-	var shellrent = false;
-	var lookupFor = '';
+	// Hosting libero: prima si controlla se il dominio è un hosting Shellrent dell'account (accessi presi dal Bridge);
+	// i campi manuali compaiono solo dopo la risposta, così nessuno inizia a compilarli per niente.
+	var srState = 'empty'; // empty | checking | shellrent | manual
+	var srFor = '';
+	var srTimer = null;
+	var SR_TEXT = {
+		empty: [ 'Prima l\'indirizzo del nuovo sito', 'Scrivilo qui sopra: controllo se è un hosting Shellrent del vostro account. Se lo è, accessi e database li prende il LU3G Bridge.' ],
+		checking: [ 'Controllo su Shellrent…', 'Un attimo: verifico se il dominio è un hosting del vostro account.' ],
+		shellrent: [ 'Hosting Shellrent trovato', 'Accessi FTP e database nuovo li prende il LU3G Bridge: non serve inserire nulla. A fine trasferimento imposta anche DNS e certificato SSL.' ],
+		manual: [ 'Hosting esterno', 'Non è un hosting Shellrent del vostro account: inserisci qui sotto accessi FTP/SFTP e database.' ]
+	};
+	function validUrl( url ) {
+		return /^https?:\/\/[^\/\s]+\.[a-z]{2,}/i.test( url );
+	}
+	function setSr( state ) {
+		srState = state;
+		syncDestination();
+	}
 	function lookup() {
 		var url = el( 'lu3g-site-url' ).value.trim();
 		var dest = ( form.querySelector( '[name=destination]:checked' ) || {} ).value;
-		if ( dest !== 'free' || ! /^https?:\/\/[^\/]+\.[^\/]+/.test( url ) || url === lookupFor ) {
+		if ( dest !== 'free' ) {
 			return;
 		}
-		lookupFor = url;
+		if ( ! validUrl( url ) ) {
+			srFor = '';
+			setSr( 'empty' );
+			return;
+		}
+		if ( url === srFor && srState !== 'empty' ) {
+			return;
+		}
+		srFor = url;
+		setSr( 'checking' );
 		post( 'lookup', { site_url: url } )
 			.then( function ( d ) {
-				if ( url === lookupFor ) {
-					shellrent = !! d.shellrent;
-					syncDestination();
+				if ( url === srFor ) {
+					setSr( d.shellrent ? 'shellrent' : 'manual' );
 				}
 			} )
-			.catch( function () {} );
+			.catch( function () {
+				if ( url === srFor ) {
+					setSr( 'manual' );
+				}
+			} );
 	}
+	el( 'lu3g-site-url' ).addEventListener( 'input', function () {
+		clearTimeout( srTimer );
+		srTimer = setTimeout( lookup, 500 );
+	} );
 	el( 'lu3g-site-url' ).addEventListener( 'change', function () {
-		shellrent = false;
-		lookupFor = '';
-		syncDestination();
+		clearTimeout( srTimer );
 		lookup();
 	} );
 
@@ -186,11 +215,18 @@
 			var want = node.getAttribute( 'data-for' );
 			node.hidden = want === 'plesk' ? dest === 'free' : want !== dest;
 		} );
-		var sr = dest === 'free' && shellrent;
-		el( 'lu3g-sr-note' ).hidden = ! sr;
-		if ( sr ) {
-			el( 'lu3g-manual' ).hidden = true;
-			el( 'lu3g-dns-box' ).hidden = false;
+		var check = el( 'lu3g-sr-check' );
+		check.hidden = dest !== 'free';
+		check.setAttribute( 'data-state', srState );
+		el( 'lu3g-sr-title' ).textContent = SR_TEXT[ srState ][ 0 ];
+		el( 'lu3g-sr-desc' ).textContent = SR_TEXT[ srState ][ 1 ];
+		if ( dest === 'free' ) {
+			el( 'lu3g-manual' ).hidden = srState !== 'manual';
+			el( 'lu3g-dns-box' ).hidden = srState !== 'shellrent';
+		}
+		var start = el( 'lu3g-tr-start' );
+		if ( start ) {
+			start.disabled = dest === 'free' && srState !== 'shellrent' && srState !== 'manual';
 		}
 		// card della destinazione scelta evidenziata, come la scelta del logo in LU3G Manutenzione
 		form.querySelectorAll( '.lt-option' ).forEach( function ( card ) {

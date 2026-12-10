@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.7
+- Hosting libero: se il dominio è un hosting Shellrent del vostro account, il LU3G Bridge prende accessi FTP e crea un
+  database nuovo; il plugin trova da solo la cartella del sito (www, web, httpdocs…) e l'host del database. A fine
+  trasferimento DNS e certificato Let's Encrypt su Shellrent. Se non si può creare un database nuovo si ferma prima di
+  toccare l'hosting. Per gli altri hosting restano i campi manuali. Richiede LU3G Bridge 1.0.11.
+
 ## 0.2.6
 - Il registro del trasferimento mostra cosa ha fatto il LU3G Bridge con il certificato SSL (emesso subito, oppure in coda finché
   i DNS non puntano al server). Richiede LU3G Bridge 1.0.9.

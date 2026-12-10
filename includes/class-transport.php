@@ -81,6 +81,46 @@ abstract class LU3G_TR_Transport {
 
 	abstract public function close();
 
+	/** Nomi dei file e delle cartelle in $dir ("" = cartella iniziale). @return string[] */
+	abstract public function names( $dir );
+
+	/** Contenuto di un file remoto piccolo, o null. */
+	abstract public function contents( $remote );
+
+	/** La cartella esiste? */
+	abstract public function is_dir( $dir );
+
+	/**
+	 * Cerca la cartella pubblica del sito quando non la si conosce (hosting Shellrent): una delle cartelle tipiche,
+	 * altrimenti quella iniziale. @return string
+	 */
+	public function detect_root() {
+		$names = array_map( 'strtolower', array_map( 'basename', $this->names( '' ) ) );
+		if ( in_array( 'wp-config.php', $names, true ) ) {
+			return '';
+		}
+		foreach ( array( 'www', 'web', 'httpdocs', 'public_html', 'htdocs', 'html' ) as $d ) {
+			// relativa alla cartella iniziale: funziona con e senza chroot dell'utente FTP
+			if ( in_array( $d, $names, true ) && $this->is_dir( $d ) ) {
+				return $d;
+			}
+		}
+		return '';
+	}
+
+	/** DB_HOST del wp-config.php già presente nella cartella del sito, se c'è. */
+	public function existing_db_host() {
+		$cfg = $this->contents( $this->remote( 'wp-config.php' ) );
+		if ( $cfg && preg_match( "/define\\s*\\(\\s*['\"]DB_HOST['\"]\\s*,\\s*['\"]([^'\"]+)['\"]/", $cfg, $m ) ) {
+			return $m[1];
+		}
+		return '';
+	}
+
+	public function set_root( $path ) {
+		$this->cfg['path'] = $path;
+	}
+
 	/** Prova di connessione e scrittura nella cartella del sito. @return true|WP_Error */
 	public function test() {
 		$ok = $this->connect();
@@ -168,6 +208,29 @@ final class LU3G_TR_Transport_FTP extends LU3G_TR_Transport {
 			$this->conn = null;
 		}
 	}
+
+	public function names( $dir ) {
+		$list = @ftp_nlist( $this->conn, '' === $dir ? '.' : $dir ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
+		return is_array( $list ) ? $list : array();
+	}
+
+	public function contents( $remote ) {
+		$tmp = fopen( 'php://temp', 'w+b' );
+		$ok  = @ftp_fget( $this->conn, $tmp, $remote, FTP_BINARY ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
+		rewind( $tmp );
+		$data = $ok ? stream_get_contents( $tmp, 1048576 ) : null;
+		fclose( $tmp );
+		return $data;
+	}
+
+	public function is_dir( $dir ) {
+		$here = @ftp_pwd( $this->conn ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
+		if ( ! @ftp_chdir( $this->conn, $dir ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors
+			return false;
+		}
+		@ftp_chdir( $this->conn, $here ? $here : '/' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
+		return true;
+	}
 }
 
 final class LU3G_TR_Transport_SFTP extends LU3G_TR_Transport {
@@ -222,5 +285,19 @@ final class LU3G_TR_Transport_SFTP extends LU3G_TR_Transport {
 			$this->sftp->disconnect();
 			$this->sftp = null;
 		}
+	}
+
+	public function names( $dir ) {
+		$list = $this->sftp->nlist( '' === $dir ? '.' : $dir );
+		return is_array( $list ) ? array_values( array_diff( $list, array( '.', '..' ) ) ) : array();
+	}
+
+	public function contents( $remote ) {
+		$data = $this->sftp->get( $remote );
+		return false === $data ? null : (string) $data;
+	}
+
+	public function is_dir( $dir ) {
+		return $this->sftp->is_dir( $dir );
 	}
 }

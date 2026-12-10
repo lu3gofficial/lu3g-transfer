@@ -86,6 +86,15 @@ final class LU3G_TR_Auth {
 	}
 
 	/** Avvisa il Bridge che il trasferimento è finito (cambia la password FTP data al plugin). */
+	/** Il dominio di destinazione è un hosting Shellrent dell'account? Se il Bridge non risponde: no (accessi a mano). */
+	public static function is_shellrent( $site_url ) {
+		if ( 'bridge' !== self::status() ) {
+			return false;
+		}
+		$data = self::bridge( 'lookup', array( 'site_url' => $site_url ), 20 );
+		return ! is_wp_error( $data ) && ! empty( $data['shellrent'] );
+	}
+
 	public static function complete( $provision_id, $token, $status, $dns = false ) {
 		if ( ! $provision_id ) {
 			return null;
@@ -102,11 +111,11 @@ final class LU3G_TR_Auth {
 	}
 
 	/** @return array|WP_Error */
-	private static function bridge( $action, array $body ) {
+	private static function bridge( $action, array $body, $timeout = 180 ) {
 		$resp = wp_remote_post(
 			self::bridge_url() . '/api/' . $action,
 			array(
-				'timeout' => 180, // creare un abbonamento su Plesk può richiedere un minuto
+				'timeout' => $timeout, // creare un abbonamento su Plesk può richiedere un minuto
 				'headers' => array( 'Content-Type' => 'application/json' ),
 				'body'    => wp_json_encode( $body ),
 			)

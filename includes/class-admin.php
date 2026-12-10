@@ -16,7 +16,7 @@ final class LU3G_TR_Admin {
 		add_action( 'admin_menu', array( __CLASS__, 'menu' ), 20 ); // dopo LU3G Hub (priorità 10)
 		add_action( 'network_admin_menu', array( __CLASS__, 'menu' ), 20 );
 		add_filter( 'plugin_action_links_' . plugin_basename( LU3G_TR_FILE ), array( __CLASS__, 'links' ) );
-		foreach ( array( 'test', 'start', 'step', 'resume', 'cancel' ) as $a ) {
+		foreach ( array( 'test', 'start', 'step', 'resume', 'cancel', 'lookup' ) as $a ) {
 			add_action( 'wp_ajax_lu3g_tr_' . $a, array( __CLASS__, 'ajax_' . $a ) );
 		}
 	}
@@ -148,7 +148,7 @@ final class LU3G_TR_Admin {
 						<label class="lt-option">
 							<input type="radio" name="destination" value="free" <?php checked( ! $plesk_ok ); ?>>
 							<span class="lt-option__name"><span class="lt-radio" aria-hidden="true"></span>Hosting libero</span>
-							<span class="lt-option__desc">Qualsiasi hosting: servono accessi FTP o SFTP e un database vuoto.</span>
+							<span class="lt-option__desc">Hosting Shellrent del vostro account: tutto automatico. Altri hosting: servono accessi FTP o SFTP e un database vuoto.</span>
 						</label>
 					</div>
 				</section>
@@ -166,7 +166,10 @@ final class LU3G_TR_Admin {
 					</div>
 				</section>
 
-				<div data-for="free">
+				<section class="lt-card" id="lu3g-sr-note" hidden>
+					<?php echo self::head( 3, 'Hosting Shellrent trovato', 'È un hosting del vostro account Shellrent: accessi FTP e database nuovo li prende il LU3G Bridge, non serve inserire nulla. A fine trasferimento imposta anche DNS e certificato SSL.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- head() fa l'escape ?>
+				</section>
+				<div data-for="free" id="lu3g-manual">
 					<section class="lt-card">
 						<?php echo self::head( 3, 'Accesso ai file', 'Gli accessi FTP o SFTP del nuovo hosting.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- head() fa l'escape ?>
 						<div class="lt-grid lt-grid--3">
@@ -203,7 +206,7 @@ final class LU3G_TR_Admin {
 					<?php echo self::head( 0, 'Sul nuovo sito', 'Impostazioni applicate a fine trasferimento.' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- head() fa l'escape ?>
 					<div class="lt-grid">
 						<div class="lt-box"><label class="lt-toggle"><input type="checkbox" name="seo" value="1" checked><span class="lt-toggle__ui" aria-hidden="true"></span><span><strong>Visibile ai motori di ricerca</strong><small>Toglie la spunta "Scoraggia i motori di ricerca" (Impostazioni → Lettura), così il sito sul dominio ufficiale può essere indicizzato.</small></span></label></div>
-						<div class="lt-box" data-for="plesk"><label class="lt-toggle"><input type="checkbox" name="dns" value="1" checked><span class="lt-toggle__ui" aria-hidden="true"></span><span><strong>DNS su Shellrent</strong><small>Se il dominio è sul nostro account Shellrent, a fine trasferimento il dominio e il www vengono puntati al Plesk scelto. Posta e altri record restano com'erano.</small></span></label></div>
+						<div class="lt-box" data-for="plesk" id="lu3g-dns-box"><label class="lt-toggle"><input type="checkbox" name="dns" value="1" checked><span class="lt-toggle__ui" aria-hidden="true"></span><span><strong>DNS su Shellrent</strong><small>Se il dominio è sul nostro account Shellrent, a fine trasferimento il dominio e il www vengono puntati al Plesk scelto (o all'hosting Shellrent). Posta e altri record restano com'erano.</small></span></label></div>
 						<div class="lt-box"><label class="lt-toggle"><input type="checkbox" name="maintenance" value="1" checked><span class="lt-toggle__ui" aria-hidden="true"></span><span><strong>Manutenzione attiva</strong><small>Installa e attiva LU3G Manutenzione con la schermata accesa: i visitatori la vedono finché non la spegni da LU3G → Manutenzione.</small></span></label></div>
 					</div>
 				</section>
@@ -273,6 +276,13 @@ final class LU3G_TR_Admin {
 		wp_send_json_success( array( 'message' => 'Connessione riuscita, la cartella è scrivibile.' ) );
 	}
 
+	/** Hosting libero: il dominio è un hosting Shellrent? Allora gli accessi li prende il Bridge. */
+	public static function ajax_lookup() {
+		self::guard();
+		$site_url = esc_url_raw( self::field( 'site_url' ), array( 'http', 'https' ) );
+		wp_send_json_success( array( 'shellrent' => $site_url ? LU3G_TR_Auth::is_shellrent( $site_url ) : false ) );
+	}
+
 	public static function ajax_start() {
 		self::guard();
 		$destination = self::field( 'destination' );
@@ -287,6 +297,11 @@ final class LU3G_TR_Admin {
 		}
 		if ( untrailingslashit( $site_url ) === untrailingslashit( home_url() ) && ! $reach_url ) {
 			wp_send_json_error( array( 'message' => 'Il nuovo indirizzo è uguale a quello attuale: indica l\'indirizzo temporaneo con cui raggiungere il nuovo spazio.' ) );
+		}
+
+		// Hosting libero su un hosting Shellrent dell'account: accessi automatici come per i Plesk
+		if ( 'free' === $destination && LU3G_TR_Auth::is_shellrent( $site_url ) ) {
+			$destination = 'shellrent';
 		}
 
 		if ( 'free' === $destination ) {
@@ -319,6 +334,14 @@ final class LU3G_TR_Admin {
 		if ( is_wp_error( $t ) ) {
 			wp_send_json_error( array( 'message' => $t->get_error_message() ) );
 		}
+		$notes = array();
+		if ( 'shellrent' === $destination ) {
+			$found = self::shellrent_setup( $transport, $db );
+			if ( is_wp_error( $found ) ) {
+				wp_send_json_error( array( 'message' => $found->get_error_message() ) );
+			}
+			$notes = $found;
+		}
 
 		$job = LU3G_TR_Job::create(
 			array(
@@ -331,6 +354,7 @@ final class LU3G_TR_Admin {
 				'db'           => $db,
 				'provision_id' => (string) ( $auth['provision_id'] ?? '' ),
 				'token'        => (string) ( $auth['token'] ?? '' ),
+				'notes'        => $notes,
 				'options'      => array(
 					'seo'         => '1' === self::field( 'seo' ),
 					'maintenance' => '1' === self::field( 'maintenance' ),
@@ -342,6 +366,40 @@ final class LU3G_TR_Admin {
 			wp_send_json_error( array( 'message' => $job->get_error_message() ) );
 		}
 		wp_send_json_success( LU3G_TR_Job::public_state( $job ) );
+	}
+
+	/**
+	 * Hosting Shellrent: FTPS se il server lo accetta (altrimenti FTP), cartella del sito e host del database
+	 * ricavati dall'hosting stesso. Aggiorna $transport e $db. @return string[]|WP_Error righe per il registro
+	 */
+	private static function shellrent_setup( array &$transport, array &$db ) {
+		$notes = array();
+		$t     = LU3G_TR_Transport::make( $transport );
+		$ok    = is_wp_error( $t ) ? $t : $t->connect();
+		if ( is_wp_error( $ok ) && ! empty( $transport['fallback'] ) ) {
+			$transport['protocol'] = $transport['fallback'];
+			$t                     = LU3G_TR_Transport::make( $transport );
+			$ok                    = is_wp_error( $t ) ? $t : $t->connect();
+		}
+		if ( is_wp_error( $ok ) ) {
+			return new WP_Error( 'lu3g_tr_sr', 'Hosting Shellrent: ' . $ok->get_error_message() );
+		}
+		$notes[] = 'Hosting Shellrent: accessi presi in automatico (' . strtoupper( $transport['protocol'] ) . ' su ' . $transport['host'] . ', database ' . $db['name'] . ').';
+		if ( ! empty( $transport['detect_root'] ) ) {
+			$transport['path'] = $t->detect_root();
+			$t->set_root( $transport['path'] );
+		}
+		$notes[] = 'Cartella del sito: ' . ( '' === $transport['path'] ? 'quella iniziale dell\'FTP' : $transport['path'] ) . '.';
+		if ( ! empty( $db['detect_host'] ) ) {
+			$host = $t->existing_db_host();
+			if ( '' !== $host ) {
+				$db['host'] = $host;
+				$notes[]    = 'Host del database preso dal wp-config.php già presente: ' . $host . '.';
+			}
+		}
+		$t->close();
+		unset( $transport['fallback'], $transport['detect_root'], $db['detect_host'] );
+		return $notes;
 	}
 
 	public static function ajax_step() {

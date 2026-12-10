@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.8
+- Hosting libero: i campi manuali compaiono solo dopo il controllo su Shellrent, con lo stato in vista ("Controllo su
+  Shellrent…", "Hosting Shellrent trovato", "Hosting esterno"). Il controllo parte mentre si scrive l'indirizzo e il
+  pulsante di avvio aspetta la risposta.
+
 ## 0.2.7
 - Hosting libero: se il dominio è un hosting Shellrent del vostro account, il LU3G Bridge prende accessi FTP e crea un
   database nuovo; il plugin trova da solo la cartella del sito (www, web, httpdocs…) e l'host del database. A fine

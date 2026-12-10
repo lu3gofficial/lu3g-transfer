@@ -108,6 +108,7 @@ final class LU3G_TR_Job {
 					'transport' => $input['transport'],
 					'db'        => $input['db'],
 					'token'     => $input['token'] ?? '',
+					'smtp'      => $input['smtp'] ?? array(),
 				)
 			),
 			'workdir'     => $workdir,
@@ -121,12 +122,11 @@ final class LU3G_TR_Job {
 			'error'       => '',
 		);
 		self::log( $job, sprintf( 'Trasferimento verso %s avviato da %s.', $job['site_url'], $job['member'] ? $job['member'] : 'utente' ) );
-		if ( 'shellrent' === $job['destination'] ) {
-			foreach ( (array) ( $input['notes'] ?? array() ) as $n ) {
-				self::log( $job, (string) $n );
-			}
-		} elseif ( $job['provision'] ) {
+		if ( $job['provision'] && 'shellrent' !== $job['destination'] ) {
 			self::log( $job, 'Abbonamento, database e FTP creati sul Plesk dal LU3G Bridge.' );
+		}
+		foreach ( (array) ( $input['notes'] ?? array() ) as $n ) {
+			self::log( $job, (string) $n );
 		}
 		self::save( $job );
 		return $job;
@@ -234,7 +234,7 @@ final class LU3G_TR_Job {
 		$t->mkdir_p( $t->remote( $job['remote_work'] ) );
 
 		$local = $job['workdir'] . '/installer.php';
-		$built = LU3G_TR_Installer::build( $job, $secrets['db'], $local );
+		$built = LU3G_TR_Installer::build( $job, $secrets['db'], $local, (array) ( $secrets['smtp'] ?? array() ) );
 		if ( is_wp_error( $built ) ) {
 			$t->close();
 			return $built;

@@ -21,7 +21,7 @@ final class LU3G_TR_Installer {
 	 * @param string $dest file da scrivere.
 	 * @return true|WP_Error
 	 */
-	public static function build( array $job, array $db, $dest ) {
+	public static function build( array $job, array $db, $dest, array $smtp = array() ) {
 		global $wpdb;
 		$tpl = file_get_contents( LU3G_TR_PATH . 'assets/installer/installer.php' );
 		if ( ! $tpl ) {
@@ -47,6 +47,16 @@ final class LU3G_TR_Installer {
 			'seo'                   => ! empty( $job['options']['seo'] ),
 			'maintenance'           => ! empty( $job['options']['maintenance'] ),
 			'maintenance_zip'       => 'https://github.com/lu3gofficial/lu3g-manutenzione/releases/latest/download/lu3g-manutenzione.zip',
+			// accesso SMTP preparato dal LU3G Bridge (casella smtp@dominio): LU3G Mail installato e configurato
+			'smtp'                  => $smtp ? array(
+				'host'       => (string) $smtp['host'],
+				'port'       => (int) $smtp['port'],
+				'encryption' => (string) ( $smtp['encryption'] ?? 'tls' ),
+				'user'       => (string) $smtp['user'],
+				'pass'       => (string) $smtp['pass'],
+				'from'       => (string) ( $smtp['from'] ?? $smtp['user'] ),
+			) : null,
+			'mail_zip'              => 'https://github.com/lu3gofficial/lu3g-mail/releases/latest/download/lu3g-mail.zip',
 		);
 		$php = str_replace( '__LU3G_CONFIG__', base64_encode( wp_json_encode( $cfg ) ), $tpl );
 		return false === file_put_contents( $dest, $php ) ? new WP_Error( 'lu3g_tr_write', 'Non riesco a scrivere nella cartella di lavoro.' ) : true;

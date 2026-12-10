@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.9
+- Posta automatica verso Plesk e hosting Shellrent: il LU3G Bridge crea la casella smtp@dominio sul server della posta LU3G,
+  la chiave DKIM e i record SPF/DMARC/DKIM su Shellrent; l'installer installa LU3G Mail e lo configura
+  (pro-smtp.lu3g.com, 587 TLS, mittente smtp@dominio). Gli hosting esterni restano esclusi. Richiede LU3G Bridge 1.0.13.
+
 ## 0.2.8
 - Hosting libero: i campi manuali compaiono solo dopo il controllo su Shellrent, con lo stato in vista ("Controllo su
   Shellrent…", "Hosting Shellrent trovato", "Hosting esterno"). Il controllo parte mentre si scrive l'indirizzo e il

@@ -184,6 +184,86 @@ function lu3g_maintenance( $db ) {
 	return ( $note ? rtrim( $note ) . ' e manutenzione' : 'Manutenzione' ) . ' accesa: i visitatori vedono la schermata finché non la spegni da LU3G → Manutenzione.';
 }
 
+/** Attiva un plugin nell'elenco active_plugins. @return bool true se l'ha aggiunto ora */
+function lu3g_activate( $db, $slug ) {
+	$active = @unserialize( (string) lu3g_get_option( $db, 'active_plugins' ), array( 'allowed_classes' => false ) );
+	$active = is_array( $active ) ? array_values( $active ) : array();
+	if ( in_array( $slug, $active, true ) ) {
+		return false;
+	}
+	$active[] = $slug;
+	sort( $active );
+	lu3g_set_option( $db, 'active_plugins', serialize( $active ) );
+	return true;
+}
+
+/** Costante definita nel wp-config.php del nuovo sito (AUTH_KEY, AUTH_SALT...). */
+function lu3g_wp_constant( $name ) {
+	$php = (string) @file_get_contents( LU3G_ROOT . '/wp-config.php' );
+	if ( preg_match( "/define\\s*\\(\\s*['\"]" . preg_quote( $name, '/' ) . "['\"]\\s*,\\s*'((?:[^'\\\\]|\\\\.)*)'/", $php, $m ) ) {
+		return strtr( $m[1], array( '\\\\' => '\\', "\\'" => "'" ) );
+	}
+	if ( preg_match( "/define\\s*\\(\\s*['\"]" . preg_quote( $name, '/' ) . "['\"]\\s*,\\s*\"((?:[^\"\\\\]|\\\\.)*)\"/", $php, $m ) ) {
+		return stripcslashes( $m[1] );
+	}
+	return '';
+}
+
+/**
+ * LU3G Mail installato (se manca), attivato e configurato con l'accesso SMTP del LU3G Bridge.
+ * La password è cifrata come la cifra LU3G Mail: AES-256-CTR + HMAC con le chiavi del wp-config del nuovo sito.
+ */
+function lu3g_mail( $db ) {
+	global $cfg;
+	$smtp    = $cfg['smtp'];
+	$slug    = 'lu3g-mail/lu3g-mail.php';
+	$plugins = LU3G_ROOT . '/wp-content/plugins';
+	$note    = '';
+	if ( ! is_file( $plugins . '/' . $slug ) ) {
+		$err = lu3g_install_zip( (string) $cfg['mail_zip'], $plugins );
+		if ( '' !== $err ) {
+			return 'Attenzione: LU3G Mail non installato (' . $err . '). Installalo da LU3G Hub con server ' . $smtp['host'] . ', porta ' . $smtp['port'] . ', utente ' . $smtp['user'] . ' (password nel registro del Bridge).';
+		}
+		$note = 'LU3G Mail installato e ';
+	}
+	lu3g_activate( $db, $slug );
+
+	$key = hash( 'sha256', lu3g_wp_constant( 'AUTH_KEY' ) . lu3g_wp_constant( 'AUTH_SALT' ) . 'lu3g-mail', true );
+	if ( function_exists( 'openssl_encrypt' ) ) {
+		$iv     = random_bytes( 16 );
+		$cipher = openssl_encrypt( $smtp['pass'], 'aes-256-ctr', $key, OPENSSL_RAW_DATA, $iv );
+		$pass   = 'lu3g1:' . base64_encode( $iv . hash_hmac( 'sha256', $iv . $cipher, $key, true ) . $cipher );
+	} else {
+		$pass = 'b64:' . base64_encode( $smtp['pass'] );
+	}
+	$s = @unserialize( (string) lu3g_get_option( $db, 'lu3g_mail_settings' ), array( 'allowed_classes' => false ) );
+	$s = is_array( $s ) ? $s : array();
+	$name = (string) lu3g_get_option( $db, 'blogname' );
+	$s    = array_merge(
+		$s,
+		array(
+			'provider'    => 'custom',
+			'host'        => $smtp['host'],
+			'port'        => (int) $smtp['port'],
+			'encryption'  => in_array( $smtp['encryption'], array( 'ssl', 'tls', 'none' ), true ) ? $smtp['encryption'] : 'tls',
+			'auto_tls'    => true,
+			'auth'        => true,
+			'username'    => $smtp['user'],
+			'password'    => $pass,
+			'from_email'  => $smtp['from'],
+			'from_name'   => '' !== $name ? $name : ( $s['from_name'] ?? '' ),
+			'force_from'  => true,
+			'return_path' => true,
+		)
+	);
+	lu3g_set_option( $db, 'lu3g_mail_settings', serialize( $s ) );
+	// stato dell'installazione precedente: errori e avvisi del vecchio server non valgono più
+	foreach ( array( 'lu3g_mail_last_error', 'lu3g_mail_alert_sent' ) as $o ) {
+		$db->query( "DELETE FROM `" . str_replace( '`', '``', $cfg['prefix'] . 'options' ) . "` WHERE option_name = '" . $db->real_escape_string( $o ) . "'" );
+	}
+	return ( $note ? $note : 'LU3G Mail ' ) . 'configurato: invio da ' . $smtp['from'] . ' tramite ' . $smtp['host'] . ':' . $smtp['port'] . ' (TLS). Fai una email di prova da LU3G → Mail.';
+}
+
 /** Scarica uno zip di plugin (con i redirect di GitHub) e lo estrae in $dir. Stringa vuota se va tutto bene. */
 function lu3g_install_zip( $url, $dir ) {
 	if ( ! class_exists( 'ZipArchive' ) ) {
@@ -629,6 +709,10 @@ switch ( $action ) {
 		// LU3G Manutenzione installato (se manca), attivato e con la schermata accesa
 		if ( ! empty( $cfg['maintenance'] ) ) {
 			$notes[] = lu3g_maintenance( $db );
+		}
+		// posta: LU3G Mail con la casella smtp@dominio preparata dal LU3G Bridge
+		if ( ! empty( $cfg['smtp'] ) ) {
+			$notes[] = lu3g_mail( $db );
 		}
 		// pagina predefinita dell'hosting (es. index.html di Plesk) che passerebbe davanti a WordPress
 		if ( empty( $cfg['source_has_index_html'] ) && is_file( LU3G_ROOT . '/index.html' ) ) {

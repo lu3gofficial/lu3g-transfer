@@ -95,6 +95,24 @@ final class LU3G_TR_Auth {
 		return ! is_wp_error( $data ) && ! empty( $data['shellrent'] );
 	}
 
+	/**
+	 * Posta del nuovo sito (Plesk e hosting Shellrent): il Bridge crea la casella smtp@dominio, la chiave DKIM e i
+	 * record DNS. @return array|WP_Error smtp (o null) e notes
+	 */
+	public static function mail( $provision_id, $token ) {
+		if ( ! $provision_id ) {
+			return array( 'smtp' => null, 'notes' => array() );
+		}
+		return self::bridge(
+			'mail',
+			array(
+				'provision_id' => $provision_id,
+				'token'        => $token,
+			),
+			120
+		);
+	}
+
 	public static function complete( $provision_id, $token, $status, $dns = false ) {
 		if ( ! $provision_id ) {
 			return null;

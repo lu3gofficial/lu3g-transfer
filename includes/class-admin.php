@@ -344,6 +344,20 @@ final class LU3G_TR_Admin {
 			$notes = $found;
 		}
 
+		// posta: casella smtp@dominio, DKIM e record DNS dal Bridge; LU3G Mail lo configura l'installer
+		$smtp = array();
+		if ( 'free' !== $destination && ! empty( $auth['provision_id'] ) ) {
+			$mail = LU3G_TR_Auth::mail( (string) $auth['provision_id'], (string) ( $auth['token'] ?? '' ) );
+			if ( is_wp_error( $mail ) ) {
+				$notes[] = 'Posta non configurata: ' . $mail->get_error_message() . '.';
+			} else {
+				foreach ( (array) ( $mail['notes'] ?? array() ) as $n ) {
+					$notes[] = rtrim( (string) $n, '.' ) . '.';
+				}
+				$smtp = is_array( $mail['smtp'] ?? null ) ? $mail['smtp'] : array();
+			}
+		}
+
 		$job = LU3G_TR_Job::create(
 			array(
 				'destination'  => $destination,
@@ -356,6 +370,7 @@ final class LU3G_TR_Admin {
 				'provision_id' => (string) ( $auth['provision_id'] ?? '' ),
 				'token'        => (string) ( $auth['token'] ?? '' ),
 				'notes'        => $notes,
+				'smtp'         => $smtp,
 				'options'      => array(
 					'seo'         => '1' === self::field( 'seo' ),
 					'maintenance' => '1' === self::field( 'maintenance' ),

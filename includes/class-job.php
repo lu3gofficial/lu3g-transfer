@@ -121,7 +121,11 @@ final class LU3G_TR_Job {
 			'error'       => '',
 		);
 		self::log( $job, sprintf( 'Trasferimento verso %s avviato da %s.', $job['site_url'], $job['member'] ? $job['member'] : 'utente' ) );
-		if ( $job['provision'] ) {
+		if ( 'shellrent' === $job['destination'] ) {
+			foreach ( (array) ( $input['notes'] ?? array() ) as $n ) {
+				self::log( $job, (string) $n );
+			}
+		} elseif ( $job['provision'] ) {
 			self::log( $job, 'Abbonamento, database e FTP creati sul Plesk dal LU3G Bridge.' );
 		}
 		self::save( $job );
@@ -480,7 +484,7 @@ final class LU3G_TR_Job {
 			if ( is_wp_error( $done ) ) {
 				self::log( $job, 'Attenzione: il LU3G Bridge non ha confermato la chiusura (' . $done->get_error_message() . '). Cambia la password FTP dell\'abbonamento su Plesk.' );
 			} else {
-				self::log( $job, 'LU3G Bridge avvisato: password FTP cambiata.' );
+				self::log( $job, 'shellrent' === $job['destination'] ? 'LU3G Bridge avvisato.' : 'LU3G Bridge avvisato: password FTP cambiata.' );
 				foreach ( (array) ( $done['notes'] ?? array() ) as $note ) {
 					if ( 0 === strpos( (string) $note, 'DNS' ) ) {
 						self::log( $job, (string) $note . ( 0 === strpos( (string) $note, 'DNS aggiornati' ) ? '. La propagazione può richiedere da pochi minuti ad alcune ore.' : '.' ) );

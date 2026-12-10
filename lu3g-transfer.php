@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       LU3G Transfer
  * Description:       Trasferisce il sito (file e database) su un altro spazio: sui Plesk LU3G o su un hosting qualsiasi via FTP/SFTP. Ogni trasferimento richiede il codice di conferma del team LU3G.
- * Version:           0.2.6
+ * Version:           0.2.7
  * Plugin URI:        https://github.com/lu3gofficial/lu3g-transfer
  * Update URI:        https://github.com/lu3gofficial/lu3g-transfer
  * Author:            LU3G Agenzia Web
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'LU3G_TR_VERSION', '0.2.6' );
+define( 'LU3G_TR_VERSION', '0.2.7' );
 define( 'LU3G_TR_FILE', __FILE__ );
 define( 'LU3G_TR_PATH', plugin_dir_path( __FILE__ ) );
 define( 'LU3G_TR_URL', plugin_dir_url( __FILE__ ) );

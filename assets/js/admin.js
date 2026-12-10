@@ -115,7 +115,8 @@
 		var btn = el( 'lu3g-tr-start' );
 		var label = btn.textContent;
 		btn.disabled = true;
-		btn.textContent = form.querySelector( '[name=destination]:checked' ).value === 'free' ? 'Verifico il codice…' : 'Preparo il Plesk (fino a un minuto)…';
+		var dest = form.querySelector( '[name=destination]:checked' ).value;
+		btn.textContent = dest === 'free' ? ( shellrent ? 'Preparo l\'hosting Shellrent…' : 'Verifico il codice…' ) : 'Preparo il Plesk (fino a un minuto)…';
 		post( 'start', formData() )
 			.then( function ( state ) {
 				show( state );
@@ -152,6 +153,32 @@
 		port.placeholder = proto.value === 'sftp' ? '22' : '21';
 	} );
 
+	// Hosting libero: se il dominio è un hosting Shellrent dell'account gli accessi li prende il Bridge.
+	var shellrent = false;
+	var lookupFor = '';
+	function lookup() {
+		var url = el( 'lu3g-site-url' ).value.trim();
+		var dest = ( form.querySelector( '[name=destination]:checked' ) || {} ).value;
+		if ( dest !== 'free' || ! /^https?:\/\/[^\/]+\.[^\/]+/.test( url ) || url === lookupFor ) {
+			return;
+		}
+		lookupFor = url;
+		post( 'lookup', { site_url: url } )
+			.then( function ( d ) {
+				if ( url === lookupFor ) {
+					shellrent = !! d.shellrent;
+					syncDestination();
+				}
+			} )
+			.catch( function () {} );
+	}
+	el( 'lu3g-site-url' ).addEventListener( 'change', function () {
+		shellrent = false;
+		lookupFor = '';
+		syncDestination();
+		lookup();
+	} );
+
 	// Campi dell'hosting libero solo quando serve; per i Plesk pensa a tutto il Bridge.
 	function syncDestination() {
 		var dest = ( form.querySelector( '[name=destination]:checked' ) || {} ).value || 'free';
@@ -159,13 +186,22 @@
 			var want = node.getAttribute( 'data-for' );
 			node.hidden = want === 'plesk' ? dest === 'free' : want !== dest;
 		} );
+		var sr = dest === 'free' && shellrent;
+		el( 'lu3g-sr-note' ).hidden = ! sr;
+		if ( sr ) {
+			el( 'lu3g-manual' ).hidden = true;
+			el( 'lu3g-dns-box' ).hidden = false;
+		}
 		// card della destinazione scelta evidenziata, come la scelta del logo in LU3G Manutenzione
 		form.querySelectorAll( '.lt-option' ).forEach( function ( card ) {
 			card.classList.toggle( 'is-checked', card.querySelector( 'input' ).checked );
 		} );
 	}
 	form.querySelectorAll( '[name=destination]' ).forEach( function ( r ) {
-		r.addEventListener( 'change', syncDestination );
+		r.addEventListener( 'change', function () {
+			syncDestination();
+			lookup();
+		} );
 	} );
 	syncDestination();
 

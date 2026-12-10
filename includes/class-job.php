@@ -480,14 +480,17 @@ final class LU3G_TR_Job {
 			if ( is_wp_error( $done ) ) {
 				self::log( $job, 'Attenzione: il LU3G Bridge non ha confermato la chiusura (' . $done->get_error_message() . '). Cambia la password FTP dell\'abbonamento su Plesk.' );
 			} else {
-				self::log( $job, 'LU3G Bridge avvisato: password FTP cambiata' . ( in_array( 'certificato SSL emesso', (array) ( $done['notes'] ?? array() ), true ) ? ', certificato SSL emesso.' : '.' ) );
+				self::log( $job, 'LU3G Bridge avvisato: password FTP cambiata.' );
 				foreach ( (array) ( $done['notes'] ?? array() ) as $note ) {
 					if ( 0 === strpos( (string) $note, 'DNS' ) ) {
 						self::log( $job, (string) $note . ( 0 === strpos( (string) $note, 'DNS aggiornati' ) ? '. La propagazione può richiedere da pochi minuti ad alcune ore.' : '.' ) );
+					} elseif ( 0 === strpos( (string) $note, 'SSL' ) || false !== strpos( (string) $note, 'certificato SSL' ) ) {
+						self::log( $job, rtrim( (string) $note, '.' ) . '.' );
 					}
 				}
 			}
-			if ( 0 === strpos( $job['site_url'], 'https://' ) && ! in_array( 'certificato SSL emesso', (array) ( $done['notes'] ?? array() ), true ) ) {
+			$ssl_handled = ! is_wp_error( $done ) && (bool) preg_grep( '/^SSL|certificato SSL emesso/', (array) ( $done['notes'] ?? array() ) );
+			if ( 0 === strpos( $job['site_url'], 'https://' ) && ! $ssl_handled ) {
 				self::log( $job, 'Quando il dominio punta al server, attiva il certificato SSL (Let\'s Encrypt) su Plesk: il sito è configurato in https.' );
 			}
 		}

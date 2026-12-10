@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.6
+- Il registro del trasferimento mostra cosa ha fatto il LU3G Bridge con il certificato SSL (emesso subito, oppure in coda finché
+  i DNS non puntano al server). Richiede LU3G Bridge 1.0.9.
+
 ## 0.2.5
 - Nuovo interruttore "DNS su Shellrent" (solo Plesk, attivo di default): a fine trasferimento il LU3G Bridge cerca il dominio
   sull'account Shellrent e punta dominio e www al Plesk scelto. Il registro dice cosa è stato fatto o cosa fare a mano.

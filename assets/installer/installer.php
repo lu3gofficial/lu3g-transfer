@@ -50,20 +50,34 @@ function lu3g_db() {
 	if ( $db ) {
 		return $db;
 	}
-	$host   = (string) $cfg['db']['host'];
-	$port   = null;
-	$socket = null;
-	if ( preg_match( '/^(.+):(\d+)$/', $host, $m ) ) {
-		$host = $m[1];
-		$port = (int) $m[2];
-	} elseif ( preg_match( '/^(.+):(\/.+)$/', $host, $m ) ) {
-		$host   = $m[1];
-		$socket = $m[2];
-	}
 	mysqli_report( MYSQLI_REPORT_OFF );
-	$db = mysqli_init();
-	if ( ! @$db->real_connect( $host, $cfg['db']['user'], $cfg['db']['pass'], $cfg['db']['name'], $port, $socket ) ) {
-		lu3g_fail( 'Database non raggiungibile: ' . mysqli_connect_error() );
+	// Host indicato, poi localhost: su molti hosting (Shellrent compreso) l'utente MySQL è abilitato solo da localhost.
+	$given = (string) $cfg['db']['host'];
+	$hosts = array_values( array_unique( array( $given, 'localhost', '127.0.0.1' ) ) );
+	$first = '';
+	foreach ( $hosts as $try ) {
+		$host   = $try;
+		$port   = null;
+		$socket = null;
+		if ( preg_match( '/^(.+):(\d+)$/', $host, $m ) ) {
+			$host = $m[1];
+			$port = (int) $m[2];
+		} elseif ( preg_match( '/^(.+):(\/.+)$/', $host, $m ) ) {
+			$host   = $m[1];
+			$socket = $m[2];
+		}
+		$db = mysqli_init();
+		if ( @$db->real_connect( $host, $cfg['db']['user'], $cfg['db']['pass'], $cfg['db']['name'], $port, $socket ) ) {
+			$cfg['db']['host'] = $try; // anche wp-config.php userà l'host che funziona
+			break;
+		}
+		if ( '' === $first ) {
+			$first = mysqli_connect_error();
+		}
+		$db = null;
+	}
+	if ( ! $db ) {
+		lu3g_fail( 'Database non raggiungibile: ' . $first );
 	}
 	$db->set_charset( 'utf8mb4' );
 	$db->query( "SET SESSION sql_mode = 'NO_AUTO_VALUE_ON_ZERO'" );
@@ -528,6 +542,7 @@ switch ( $action ) {
 				'ok'       => true,
 				'php'      => PHP_VERSION,
 				'mysql'    => $db->server_info,
+				'db_host'  => (string) $cfg['db']['host'],
 				'existing' => file_exists( LU3G_ROOT . '/wp-config.php' ),
 				'free'     => function_exists( 'disk_free_space' ) ? @disk_free_space( LU3G_ROOT ) : null,
 			)
@@ -652,6 +667,7 @@ switch ( $action ) {
 		lu3g_out( array( 'ok' => true, 't' => $t, 'offset' => $offset, 'tables' => count( $tables ), 'changed' => $changed, 'finished' => $t >= count( $tables ) ) );
 
 	case 'config':
+		lu3g_db(); // fissa l'host del database che risponde davvero
 		$src = LU3G_ROOT . '/lu3g-transfer-wp-config-source.php';
 		$php = is_file( $src ) ? file_get_contents( $src ) : '';
 		if ( '' === $php ) {

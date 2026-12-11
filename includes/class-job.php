@@ -250,6 +250,9 @@ final class LU3G_TR_Job {
 			return $check;
 		}
 		self::log( $job, sprintf( 'Destinazione pronta: PHP %s, database %s.', $check['php'], $check['mysql'] ) );
+		if ( ! empty( $check['db_host'] ) && isset( $secrets['db']['host'] ) && $check['db_host'] !== $secrets['db']['host'] ) {
+			self::log( $job, sprintf( 'Database: con "%s" l\'accesso è negato, uso "%s".', $secrets['db']['host'], $check['db_host'] ) );
+		}
 		if ( ! empty( $check['existing'] ) ) {
 			self::log( $job, 'Attenzione: sulla destinazione c\'è già un WordPress, verrà sovrascritto.' );
 		}

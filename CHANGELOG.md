@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.10
+- Database di destinazione: se l'host indicato rifiuta l'accesso (es. IP dell'hosting Shellrent con utente abilitato
+  solo da localhost) l'installer prova localhost e 127.0.0.1, usa quello che risponde anche nel wp-config.php e lo
+  scrive nel log.
+
 ## 0.2.9
 - Posta automatica verso Plesk e hosting Shellrent: il LU3G Bridge crea la casella smtp@dominio sul server della posta LU3G,
   la chiave DKIM e i record SPF/DMARC/DKIM su Shellrent; l'installer installa LU3G Mail e lo configura

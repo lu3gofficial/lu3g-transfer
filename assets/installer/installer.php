@@ -275,7 +275,77 @@ function lu3g_mail( $db ) {
 	foreach ( array( 'lu3g_mail_last_error', 'lu3g_mail_alert_sent' ) as $o ) {
 		$db->query( "DELETE FROM `" . str_replace( '`', '``', $cfg['prefix'] . 'options' ) . "` WHERE option_name = '" . $db->real_escape_string( $o ) . "'" );
 	}
-	return ( $note ? $note : 'LU3G Mail ' ) . 'configurato: invio da ' . $smtp['from'] . ' tramite ' . $smtp['host'] . ':' . $smtp['port'] . ' (TLS). Fai una email di prova da LU3G → Mail.';
+	// Le scritture dirette nel database possono non arrivare a WordPress (cache degli oggetti, plugin che riscrivono le
+	// opzioni...): un mu-plugin rifà attivazione e impostazioni con le funzioni di WordPress e risponde al controllo
+	// finale di LU3G Transfer, poi si cancella.
+	$want = array();
+	foreach ( array( 'provider', 'host', 'port', 'encryption', 'auto_tls', 'auth', 'username', 'password', 'from_email', 'from_name', 'force_from', 'return_path' ) as $k ) {
+		$want[ $k ] = $s[ $k ];
+	}
+	$mu_err = lu3g_mail_mu_plugin( $slug, $want, hash_hmac( 'sha256', 'lu3g-mail-check', (string) $cfg['key'] ) );
+	return ( $note ? $note : 'LU3G Mail ' ) . 'preparato: invio da ' . $smtp['from'] . ' tramite ' . $smtp['host'] . ':' . $smtp['port'] . ' (TLS)' . ( '' !== $mu_err ? ' (attenzione: ' . $mu_err . ')' : '' ) . '.';
+}
+
+/** Scrive wp-content/mu-plugins/lu3g-transfer-mail.php. Stringa vuota se va tutto bene. */
+function lu3g_mail_mu_plugin( $slug, array $want, $token ) {
+	$dir = LU3G_ROOT . '/wp-content/mu-plugins';
+	if ( ! is_dir( $dir ) && ! @mkdir( $dir, 0755, true ) ) {
+		return 'non riesco a creare wp-content/mu-plugins';
+	}
+	$code = '<?php
+/**
+ * LU3G Transfer: attiva e configura LU3G Mail con le funzioni di WordPress, risponde al controllo finale del
+ * trasferimento e poi si cancella da solo (al più tardi dopo 7 giorni).
+ */
+if ( ! defined( \'ABSPATH\' ) ) {
+	exit;
+}
+add_action(
+	\'plugins_loaded\',
+	function () {
+		$slug    = ' . var_export( $slug, true ) . ';
+		$want    = ' . var_export( $want, true ) . ';
+		$token   = ' . var_export( $token, true ) . ';
+		$expires = ' . (int) ( time() + 7 * 86400 ) . ';
+		require_once ABSPATH . \'wp-admin/includes/plugin.php\';
+		$error = \'\';
+		if ( ! is_plugin_active( $slug ) ) {
+			$r = activate_plugin( $slug );
+			if ( is_wp_error( $r ) ) {
+				$error = $r->get_error_message();
+			}
+		}
+		$s = get_option( \'lu3g_mail_settings\' );
+		$s = is_array( $s ) ? $s : array();
+		$same = true;
+		foreach ( array( \'host\', \'port\', \'username\', \'from_email\' ) as $k ) {
+			if ( ! isset( $s[ $k ] ) || (string) $s[ $k ] !== (string) $want[ $k ] ) {
+				$same = false;
+			}
+		}
+		if ( ! $same ) {
+			update_option( \'lu3g_mail_settings\', array_merge( $s, $want ), false );
+			delete_option( \'lu3g_mail_last_error\' );
+			delete_option( \'lu3g_mail_alert_sent\' );
+			$s = get_option( \'lu3g_mail_settings\' );
+		}
+		$active     = is_plugin_active( $slug );
+		$configured = is_array( $s ) && isset( $s[\'host\'], $s[\'username\'] ) && $s[\'host\'] === $want[\'host\'] && $s[\'username\'] === $want[\'username\'];
+		if ( isset( $_GET[\'lu3g_mail_check\'] ) && hash_equals( $token, (string) $_GET[\'lu3g_mail_check\'] ) ) {
+			if ( $active && $configured ) {
+				@unlink( __FILE__ );
+			}
+			nocache_headers();
+			wp_send_json( array( \'active\' => $active, \'configured\' => $configured, \'error\' => $error ) );
+		}
+		if ( time() > $expires ) {
+			@unlink( __FILE__ );
+		}
+	},
+	0
+);
+';
+	return false === @file_put_contents( $dir . '/lu3g-transfer-mail.php', $code ) ? 'non riesco a scrivere il mu-plugin' : '';
 }
 
 /** Scarica uno zip di plugin (con i redirect di GitHub) e lo estrae in $dir. Stringa vuota se va tutto bene. */

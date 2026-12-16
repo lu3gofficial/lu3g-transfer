@@ -452,6 +452,38 @@ final class LU3G_TR_Job {
 		return $job;
 	}
 
+	/**
+	 * LU3G Mail: chiede al sito nuovo (mu-plugin dell'installer) se WordPress lo vede davvero attivo e configurato.
+	 * Il log dice "configurato" solo dopo questa verifica.
+	 */
+	private static function check_mail( array &$job, $home, array $args ) {
+		$secrets = LU3G_TR_Vault::open( $job['secrets'] );
+		if ( empty( $secrets['smtp'] ) ) {
+			return;
+		}
+		$smtp  = (array) $secrets['smtp'];
+		$token = hash_hmac( 'sha256', 'lu3g-mail-check', (string) $job['key'] );
+		$state = null;
+		for ( $i = 0; $i < 3 && ! is_array( $state ); $i++ ) {
+			if ( $i ) {
+				sleep( 3 );
+			}
+			$resp  = wp_remote_get( add_query_arg( 'lu3g_mail_check', $token, $home ), $args );
+			$state = is_wp_error( $resp ) ? null : json_decode( (string) wp_remote_retrieve_body( $resp ), true );
+		}
+		if ( ! is_array( $state ) ) {
+			self::log( $job, 'Attenzione: non riesco a verificare LU3G Mail sul sito nuovo. Controlla in Plugin che sia attivo e in LU3G → Mail che il server sia ' . ( $smtp['host'] ?? '' ) . '.' );
+		} elseif ( ! empty( $state['active'] ) && ! empty( $state['configured'] ) ) {
+			self::log( $job, 'LU3G Mail attivo e configurato (verificato sul sito): invio da ' . ( $smtp['from'] ?? '' ) . '. Fai una email di prova da LU3G → Mail.' );
+		} else {
+			self::log(
+				$job,
+				'Attenzione: LU3G Mail ' . ( empty( $state['active'] ) ? 'non risulta attivo' : 'è attivo ma non risulta configurato' ) .
+				( ! empty( $state['error'] ) ? ' (' . $state['error'] . ')' : '' ) . '. Usa "Configura la posta" nel LU3G Bridge e inserisci i dati in LU3G → Mail.'
+			);
+		}
+	}
+
 	private static function phase_finish( array $job, $deadline ) {
 		$r = LU3G_TR_Installer::call( $job, 'finish' );
 		if ( is_wp_error( $r ) ) {
@@ -480,6 +512,8 @@ final class LU3G_TR_Job {
 		} else {
 			self::log( $job, sprintf( 'Attenzione: il nuovo sito non risponde ancora come previsto (%s). Controlla dominio e certificato.', $code ? 'HTTP ' . $code : $resp->get_error_message() ) );
 		}
+
+		self::check_mail( $job, $home, $args );
 
 		if ( ! empty( $job['provision'] ) ) {
 			$secrets = LU3G_TR_Vault::open( $job['secrets'] );

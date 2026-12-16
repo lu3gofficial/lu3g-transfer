@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.11
+- LU3G Mail: oltre a scrivere le opzioni nel database, l'installer lascia un mu-plugin che attiva il plugin e salva le
+  impostazioni con le funzioni di WordPress al primo caricamento del sito. A fine trasferimento LU3G Transfer chiede al
+  sito se LU3G Mail è davvero attivo e configurato: il log dice "verificato sul sito" oppure avvisa. Il mu-plugin si
+  cancella dopo il controllo (al più tardi dopo 7 giorni).
+
 ## 0.2.10
 - Database di destinazione: se l'host indicato rifiuta l'accesso (es. IP dell'hosting Shellrent con utente abilitato
   solo da localhost) l'installer prova localhost e 127.0.0.1, usa quello che risponde anche nel wp-config.php e lo
